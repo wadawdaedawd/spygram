@@ -11,7 +11,7 @@ import AppBundle
 import GGCore // GHOST: names of Ghostgram's app icons
 
 private func generateBorderImage(theme: PresentationTheme, bordered: Bool, selected: Bool) -> UIImage? {
-    return generateImage(CGSize(width: 30.0, height: 30.0), rotatedContext: { size, context in
+    return generateImage(CGSize(width: 63.0, height: 63.0), rotatedContext: { size, context in
         let bounds = CGRect(origin: CGPoint(), size: size)
         context.clear(bounds)
         
@@ -30,9 +30,53 @@ private func generateBorderImage(theme: PresentationTheme, bordered: Bool, selec
         
         if bordered || selected {
             context.setLineWidth(lineWidth)
-            context.strokeEllipse(in: bounds.insetBy(dx: lineWidth / 2.0, dy: lineWidth / 2.0))
+            let inset = lineWidth / 2.0
+            context.addPath(CGPath(roundedRect: bounds.insetBy(dx: inset, dy: inset), cornerWidth: 15.0 - inset, cornerHeight: 15.0 - inset, transform: nil))
+            context.strokePath()
         }
-    })?.stretchableImage(withLeftCapWidth: 15, topCapHeight: 15)
+    })
+}
+
+private func appIconTitle(_ icon: PresentationAppIcon) -> String {
+    let prefix: String
+    if icon.name.hasPrefix("SpyWinter") {
+        prefix = "SpyWinter"
+    } else if icon.name.hasPrefix("SpyRegular") {
+        prefix = "SpyRegular"
+    } else {
+        prefix = ""
+    }
+    let suffix = String(icon.name.dropFirst(prefix.count))
+    switch suffix {
+    case "Default":
+        return GGStrings.Interface.AppIcon.labelDefault
+    case "DefaultX":
+        return GGStrings.Interface.AppIcon.labelDefaultX
+    case "Classic":
+        return GGStrings.Interface.AppIcon.labelClassic
+    case "ClassicX":
+        return GGStrings.Interface.AppIcon.labelClassicX
+    case "Filled":
+        return GGStrings.Interface.AppIcon.labelFilled
+    case "FilledX":
+        return GGStrings.Interface.AppIcon.labelFilledX
+    case "Premium":
+        return GGStrings.Interface.AppIcon.labelPremium
+    case "Turbo":
+        return GGStrings.Interface.AppIcon.labelTurbo
+    case "Black":
+        return GGStrings.Interface.AppIcon.labelBlack
+    case "Ocean":
+        return GGStrings.Interface.AppIcon.labelOcean
+    case "Sunset":
+        return GGStrings.Interface.AppIcon.labelSunset
+    case "Snow":
+        return GGStrings.Interface.AppIcon.labelSnow
+    case "Neon":
+        return GGStrings.Interface.AppIcon.labelNeon
+    default:
+        return icon.name
+    }
 }
 
 class ThemeSettingsAppIconItem: ListViewItem, ItemListItem {
@@ -199,6 +243,67 @@ private final class ThemeSettingsAppIconNode : ASDisplayNode {
 private let textFont = Font.regular(12.0)
 private let selectedTextFont = Font.medium(12.0)
 
+private final class ThemeSettingsAppIconCollectionNode: ASDisplayNode {
+    private let backgroundNode: ASDisplayNode
+    private let textNode: ImmediateTextNode
+    private let activateAreaNode: AccessibilityAreaNode
+    private var action: (() -> Void)?
+    
+    override init() {
+        self.backgroundNode = ASDisplayNode()
+        self.backgroundNode.isLayerBacked = true
+        self.backgroundNode.cornerRadius = 10.0
+        
+        self.textNode = ImmediateTextNode()
+        self.textNode.isUserInteractionEnabled = false
+        self.textNode.displaysAsynchronously = false
+        self.textNode.textAlignment = .center
+        self.textNode.verticalAlignment = .middle
+        self.textNode.maximumNumberOfLines = 1
+        
+        self.activateAreaNode = AccessibilityAreaNode()
+        self.activateAreaNode.accessibilityTraits = [.button]
+        
+        super.init()
+        
+        self.addSubnode(self.backgroundNode)
+        self.addSubnode(self.textNode)
+        self.addSubnode(self.activateAreaNode)
+    }
+    
+    func setup(title: String, selected: Bool, theme: PresentationTheme, action: @escaping () -> Void) {
+        self.backgroundNode.backgroundColor = selected ? theme.list.itemAccentColor : theme.list.itemPrimaryTextColor.withAlphaComponent(0.07)
+        self.textNode.attributedText = NSAttributedString(string: title, font: Font.medium(13.0), textColor: selected ? UIColor.white : theme.list.itemPrimaryTextColor, paragraphAlignment: .center)
+        self.action = action
+        self.activateAreaNode.accessibilityLabel = title
+        var accessibilityTraits: UIAccessibilityTraits = [.button]
+        if selected {
+            accessibilityTraits.insert(.selected)
+        }
+        self.activateAreaNode.accessibilityTraits = accessibilityTraits
+        self.setNeedsLayout()
+    }
+    
+    override func didLoad() {
+        super.didLoad()
+        self.view.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(self.tapGesture(_:))))
+    }
+    
+    @objc func tapGesture(_ recognizer: UITapGestureRecognizer) {
+        if case .ended = recognizer.state {
+            self.action?()
+        }
+    }
+    
+    override func layout() {
+        super.layout()
+        self.backgroundNode.frame = self.bounds
+        self.textNode.frame = self.bounds.insetBy(dx: 6.0, dy: 0.0)
+        _ = self.textNode.updateLayout(self.textNode.frame.size)
+        self.activateAreaNode.frame = self.bounds
+    }
+}
+
 class ThemeSettingsAppIconItemNode: ListViewItemNode, ItemListItemNode {
     private let backgroundNode: ASDisplayNode
     private let highlightNode: ASDisplayNode
@@ -208,6 +313,13 @@ class ThemeSettingsAppIconItemNode: ListViewItemNode, ItemListItemNode {
     
     private let containerNode: ASDisplayNode
     private var nodes: [ThemeSettingsAppIconNode] = []
+    private let winterTabNode: ThemeSettingsAppIconCollectionNode
+    private let regularTabNode: ThemeSettingsAppIconCollectionNode
+    private var selectedCollectionIndex: Int = 0
+    private var columnCount: Int = 4
+    private var iconSpacing: CGFloat = 0.0
+    private var iconNodeSize: CGSize = CGSize(width: 74.0, height: 102.0)
+    private var iconsTop: CGFloat = 50.0
         
     private var item: ThemeSettingsAppIconItem?
     private var layoutParams: ListViewItemLayoutParams?
@@ -235,8 +347,13 @@ class ThemeSettingsAppIconItemNode: ListViewItemNode, ItemListItemNode {
         
         self.containerNode = ASDisplayNode()
         
+        self.winterTabNode = ThemeSettingsAppIconCollectionNode()
+        self.regularTabNode = ThemeSettingsAppIconCollectionNode()
+        
         super.init(layerBacked: false)
         
+        self.containerNode.addSubnode(self.winterTabNode)
+        self.containerNode.addSubnode(self.regularTabNode)
         self.addSubnode(self.containerNode)
     }
             
@@ -251,6 +368,84 @@ class ThemeSettingsAppIconItemNode: ListViewItemNode, ItemListItemNode {
             self.highlightNode.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.3, removeOnCompletion: false, completion: { _ in
                 self.highlightNode.removeFromSupernode()
             })
+        })
+    }
+    
+    private var winterIcons: [PresentationAppIcon] {
+        guard let item = self.item else {
+            return []
+        }
+        return item.icons.filter { !$0.name.hasPrefix("SpyRegular") }
+    }
+    
+    private var regularIcons: [PresentationAppIcon] {
+        guard let item = self.item else {
+            return []
+        }
+        return item.icons.filter { $0.name.hasPrefix("SpyRegular") }
+    }
+    
+    private func selectCollection(_ index: Int) {
+        guard self.selectedCollectionIndex != index else {
+            return
+        }
+        self.selectedCollectionIndex = index
+        self.updateVisibleIcons()
+    }
+    
+    private func updateVisibleIcons() {
+        guard let item = self.item else {
+            return
+        }
+        let icons = self.selectedCollectionIndex == 0 ? self.winterIcons : self.regularIcons
+        let sideInset: CGFloat = 8.0
+        var x: CGFloat = sideInset
+        var y: CGFloat = self.iconsTop
+        for (i, icon) in icons.enumerated() {
+            if i > 0 && i % self.columnCount == 0 {
+                x = sideInset
+                y += self.iconNodeSize.height
+            }
+            let nodeFrame = CGRect(x: x, y: y, width: self.iconNodeSize.width, height: self.iconNodeSize.height)
+            x += self.iconNodeSize.width + self.iconSpacing
+            
+            let imageNode: ThemeSettingsAppIconNode
+            if self.nodes.count > i {
+                imageNode = self.nodes[i]
+            } else {
+                imageNode = ThemeSettingsAppIconNode()
+                self.nodes.append(imageNode)
+                self.containerNode.addSubnode(imageNode)
+            }
+            imageNode.isHidden = false
+            imageNode.lockNode.image = self.lockImage
+            
+            if let image = UIImage(named: icon.imageName, in: getAppBundle(), compatibleWith: nil) {
+                let selected = icon.name == item.currentIconName
+                let name = appIconTitle(icon)
+                imageNode.setup(theme: item.theme, icon: image, title: NSAttributedString(string: name, font: selected ? selectedTextFont : textFont, textColor: selected ? item.theme.list.itemAccentColor : item.theme.list.itemPrimaryTextColor, paragraphAlignment: .center), locked: !item.isPremium && icon.isPremium, color: item.theme.list.itemPrimaryTextColor, bordered: true, selected: selected, action: {
+                    item.updated(icon)
+                })
+            }
+            imageNode.frame = nodeFrame
+        }
+        if self.nodes.count > icons.count {
+            for i in icons.count ..< self.nodes.count {
+                self.nodes[i].isHidden = true
+            }
+        }
+        
+        let tabHeight: CGFloat = 34.0
+        let tabSpacing: CGFloat = 8.0
+        let contentWidth = self.containerNode.bounds.width - sideInset * 2.0
+        let tabWidth = floorToScreenPixels((contentWidth - tabSpacing) / 2.0)
+        self.winterTabNode.frame = CGRect(x: sideInset, y: 10.0, width: tabWidth, height: tabHeight)
+        self.regularTabNode.frame = CGRect(x: sideInset + tabWidth + tabSpacing, y: 10.0, width: contentWidth - tabWidth - tabSpacing, height: tabHeight)
+        self.winterTabNode.setup(title: GGStrings.Interface.AppIcon.winterCollection, selected: self.selectedCollectionIndex == 0, theme: item.theme, action: { [weak self] in
+            self?.selectCollection(0)
+        })
+        self.regularTabNode.setup(title: GGStrings.Interface.AppIcon.regularCollection, selected: self.selectedCollectionIndex == 1, theme: item.theme, action: { [weak self] in
+            self?.selectCollection(1)
         })
     }
     
@@ -269,7 +464,11 @@ class ThemeSettingsAppIconItemNode: ListViewItemNode, ItemListItemNode {
             } else {
                 columnCount = 4
             }
-            let height: CGFloat = nodeSize.height * ceil(CGFloat(item.icons.count) / CGFloat(columnCount)) + 12.0
+            let winterCount = item.icons.filter { !$0.name.hasPrefix("SpyRegular") }.count
+            let regularCount = item.icons.filter { $0.name.hasPrefix("SpyRegular") }.count
+            let rowCount = ceil(CGFloat(max(winterCount, regularCount)) / CGFloat(columnCount))
+            let iconsTop: CGFloat = 50.0
+            let height: CGFloat = iconsTop + nodeSize.height * rowCount + 10.0
             
             contentSize = CGSize(width: params.width, height: height)
             insets = itemListNeighborsGroupedInsets(neighbors, params)
@@ -282,6 +481,13 @@ class ThemeSettingsAppIconItemNode: ListViewItemNode, ItemListItemNode {
                     let previousItem = strongSelf.item
                     strongSelf.item = item
                     strongSelf.layoutParams = params
+                    if previousItem == nil {
+                        if item.currentIconName?.hasPrefix("SpyRegular") == true {
+                            strongSelf.selectedCollectionIndex = 1
+                        } else {
+                            strongSelf.selectedCollectionIndex = 0
+                        }
+                    }
                     
                     if previousItem?.theme !== item.theme {
                         strongSelf.lockImage = generateImage(CGSize(width: badgeSize.width + badgeStrokeSize, height: badgeSize.height + badgeStrokeSize), contextGenerator: { size, context in
@@ -358,77 +564,11 @@ class ThemeSettingsAppIconItemNode: ListViewItemNode, ItemListItemNode {
                     strongSelf.containerNode.frame = CGRect(origin: CGPoint(x: params.leftInset, y: 2.0), size: CGSize(width: layoutSize.width - params.leftInset - params.rightInset, height: layoutSize.height))
                     
                     let spacing: CGFloat = floorToScreenPixels((availableWidth - nodeSize.width * CGFloat(columnCount)) / CGFloat(columnCount - 1))
-                    let verticalSpacing: CGFloat = 0.0
-                    
-                    var x: CGFloat = sideInset
-                    var y: CGFloat = 0.0
-                    
-                    var i = 0
-                    for icon in item.icons {
-                        if i > 0 && i % columnCount == 0 {
-                            x = sideInset
-                            y += nodeSize.height + verticalSpacing
-                        }
-                        let nodeFrame = CGRect(x: x, y: y, width: nodeSize.width, height: nodeSize.height)
-                        x += nodeSize.width + spacing
-                        
-                        let imageNode: ThemeSettingsAppIconNode
-                        if strongSelf.nodes.count > i {
-                            imageNode = strongSelf.nodes[i]
-                        } else {
-                            imageNode = ThemeSettingsAppIconNode()
-                            strongSelf.nodes.append(imageNode)
-                            strongSelf.containerNode.addSubnode(imageNode)
-                        }
-                        imageNode.lockNode.image = strongSelf.lockImage
-                        
-                        if let image = UIImage(named: icon.imageName, in: getAppBundle(), compatibleWith: nil) {
-                            let selected = icon.name == item.currentIconName
-
-                            var name = "Icon"
-                            var bordered = true
-                            switch icon.name {
-                                case "BlueIcon":
-                                    name = item.strings.Appearance_AppIconDefault
-                                case "BlackIcon":
-                                    name = item.strings.Appearance_AppIconDefaultX
-                                case "BlueClassicIcon":
-                                    name = item.strings.Appearance_AppIconClassic
-                                case "BlackClassicIcon":
-                                    name = item.strings.Appearance_AppIconClassicX
-                                case "BlueFilledIcon":
-                                    name = item.strings.Appearance_AppIconFilled
-                                    bordered = false
-                                case "BlackFilledIcon":
-                                    name = item.strings.Appearance_AppIconFilledX
-                                    bordered = false
-                                case "WhiteFilled":
-                                    name = "⍺ White"
-                                case "New1":
-                                    name = item.strings.Appearance_AppIconNew1
-                                case "New2":
-                                    name = item.strings.Appearance_AppIconNew2
-                                case "Premium":
-                                    name = item.strings.Appearance_AppIconPremium
-                                case "PremiumBlack":
-                                    name = item.strings.Appearance_AppIconBlack
-                                case "PremiumTurbo":
-                                    name = item.strings.Appearance_AppIconTurbo
-                                case "Ghost": // GHOST: Ghostgram's app icon (W2-5)
-                                    name = GGStrings.Interface.Menu.ghostIconName
-                                default:
-                                    name = icon.name
-                            }
-                        
-                            imageNode.setup(theme: item.theme, icon: image, title: NSAttributedString(string: name, font: selected ? selectedTextFont : textFont, textColor: selected  ? item.theme.list.itemAccentColor : item.theme.list.itemPrimaryTextColor, paragraphAlignment: .center), locked: !item.isPremium && icon.isPremium, color: item.theme.list.itemPrimaryTextColor, bordered: bordered, selected: selected, action: {
-                                item.updated(icon)
-                            })
-                        }
-                        
-                        imageNode.frame = nodeFrame
-                        
-                        i += 1
-                    }
+                    strongSelf.columnCount = columnCount
+                    strongSelf.iconSpacing = spacing
+                    strongSelf.iconNodeSize = nodeSize
+                    strongSelf.iconsTop = iconsTop
+                    strongSelf.updateVisibleIcons()
                 }
             })
         }
@@ -442,4 +582,3 @@ class ThemeSettingsAppIconItemNode: ListViewItemNode, ItemListItemNode {
         self.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.15, removeOnCompletion: false)
     }
 }
-

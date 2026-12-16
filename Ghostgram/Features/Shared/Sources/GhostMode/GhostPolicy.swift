@@ -33,11 +33,8 @@ public enum GGGhostPolicy {
         return GGGhostSettings.isEnabled.value(for: account)
     }
 
-    /// Whether the function is switched on for the account, regardless of chat.
-    public static func isFunctionOn(_ function: GGGhostFunction, account: GGAccountID) -> Bool {
-        if !GGGhostPolicy.isEnabled(account) {
-            return false
-        }
+    /// The hide flag of a function, without the master switch.
+    public static func functionSettingOn(_ function: GGGhostFunction, account: GGAccountID) -> Bool {
         switch function {
         case .readReceipts:
             return GGGhostSettings.hideReadReceipts.value(for: account)
@@ -48,6 +45,14 @@ public enum GGGhostPolicy {
         case .typing:
             return GGGhostSettings.hideTyping.value(for: account)
         }
+    }
+
+    /// Whether the function is switched on for the account, regardless of chat.
+    public static func isFunctionOn(_ function: GGGhostFunction, account: GGAccountID) -> Bool {
+        if !GGGhostPolicy.isEnabled(account) {
+            return false
+        }
+        return GGGhostPolicy.functionSettingOn(function, account: account)
     }
 
     /// Explicit entry of a chat; a secret chat falls back to its user's entry.
@@ -96,12 +101,82 @@ public enum GGGhostPolicy {
         }
         let (byType, byFolder) = GGGhostPolicy.isExceptedByTypeOrFolder(peerId, account: account)
         if !byType && !byFolder {
+            if let explicit = explicit, explicit.kind == .include {
+                return .explicit(explicit)
+            }
             return .none
         }
         if explicit?.kind == .include {
             return .forced
         }
         return byType ? .type : .folder
+    }
+
+    /// Whether ghost mode is switched on for this chat. An explicit chat entry outranks the
+    /// master switch and the type/folder exceptions.
+    public static func isEnabled(for peerId: PeerId, account: GGAccountID) -> Bool {
+        switch GGGhostPolicy.exceptionSource(for: peerId, account: account) {
+        case .none:
+            return GGGhostPolicy.isEnabled(account)
+        case .type, .folder:
+            return false
+        case let .explicit(exception):
+            return exception.kind == .include
+        case .forced:
+            return true
+        }
+    }
+
+    /// Switches ghost mode on or off for every chat. Explicit per-chat entries are cleared; the
+    /// type and folder exceptions remain account-wide filters.
+    public static func setGlobalEnabled(_ enabled: Bool, account: GGAccountID) {
+        GGGhostSettings.isEnabled.set(enabled, for: account)
+        GGGhostSettings.exceptions.set([:], for: account)
+        GGGhostPresence.shared.exceptionsDidChange()
+    }
+
+    /// Switches ghost mode in one chat. Enabling it while the master switch or a type/folder
+    /// exception is off writes the minimal forced exception; everywhere else the explicit entry is
+    /// removed because the account default already gives the requested state.
+    public static func setChatEnabled(_ enabled: Bool, for peerId: PeerId, account: GGAccountID) {
+        var exceptions = GGGhostSettings.exceptions.value(for: account)
+        let key = peerId.ggGhostKey
+        let explicit = exceptions[key]
+        let (byType, byFolder) = GGGhostPolicy.isExceptedByTypeOrFolder(peerId, account: account)
+        let excludedByFilter = byType || byFolder
+        let master = GGGhostPolicy.isEnabled(account)
+        var changed = false
+        if enabled {
+            if master && !excludedByFilter {
+                if let explicit = explicit, explicit.kind != .include {
+                    exceptions.removeValue(forKey: key)
+                    changed = true
+                }
+            } else if explicit?.kind != .include {
+                exceptions[key] = .forcedGhost
+                changed = true
+            }
+        } else if master {
+            if let explicit = explicit, explicit.kind == .include {
+                if excludedByFilter {
+                    exceptions.removeValue(forKey: key)
+                } else {
+                    exceptions[key] = .fullExclusion
+                }
+                changed = true
+            } else if explicit == nil && !excludedByFilter {
+                exceptions[key] = .fullExclusion
+                changed = true
+            }
+        } else if let explicit = explicit, explicit.kind == .include {
+            exceptions.removeValue(forKey: key)
+            changed = true
+        }
+        guard changed else {
+            return
+        }
+        GGGhostSettings.exceptions.set(exceptions, for: account)
+        GGGhostPresence.shared.exceptionsDidChange()
     }
 
     /// The exception that applies to the chat, nil when ghost mode applies in full.
@@ -119,14 +194,23 @@ public enum GGGhostPolicy {
     /// Whether ghost mode keeps `function` from the chat (`peerId == nil`: "any chat", i.e. the
     /// function itself).
     public static func hides(_ function: GGGhostFunction, peerId: PeerId?, account: GGAccountID) -> Bool {
-        if !GGGhostPolicy.isFunctionOn(function, account: account) {
+        if !GGGhostPolicy.functionSettingOn(function, account: account) {
             return false
         }
         guard let peerId = peerId else {
-            return true
+            return GGGhostPolicy.isEnabled(account)
         }
-        guard let exception = GGGhostPolicy.effectiveException(for: peerId, account: account) else {
+        let source = GGGhostPolicy.exceptionSource(for: peerId, account: account)
+        let exception: GGGhostException
+        switch source {
+        case .none:
+            return GGGhostPolicy.isEnabled(account)
+        case .type, .folder:
+            return false
+        case .forced:
             return true
+        case let .explicit(explicit):
+            exception = explicit
         }
         switch function {
         case .readReceipts:

@@ -104,11 +104,12 @@ final class GGMenuScreenArguments {
     }
 }
 
-/// The project's public chats: shown on the root and in «О приложении».
+/// The project's public chats: shown on the root and in «О приложении». There is one public
+/// channel now, so every row points at the same `@spygramapp`; each keeps its own label.
 let ggMenuLinks: [(id: String, url: String, username: String, icon: GGMenuIcon)] = [
-    (id: "channel", url: "https://t.me/ghostgrama", username: "@ghostgrama", icon: .bundle("Chat/Context Menu/Channels")),
-    (id: "chat", url: "https://t.me/ghostgramchat", username: "@ghostgramchat", icon: .bundle("Chat/Context Menu/Groups")),
-    (id: "forum", url: "https://t.me/ghostgramforum", username: "@ghostgramforum", icon: .bundle("Chat/Context Menu/Replies"))
+    (id: "channel", url: "https://t.me/spygramapp", username: "@spygramapp", icon: .bundle("GGSettingsUI/SpygramChannelMark")),
+    (id: "chat", url: "https://t.me/spygramapp", username: "@spygramapp", icon: .bundle("GGSettingsUI/SpygramChannelMark")),
+    (id: "forum", url: "https://t.me/spygramapp", username: "@spygramapp", icon: .bundle("GGSettingsUI/SpygramChannelMark"))
 ]
 
 func ggMenuLinkTitle(_ id: String) -> String {
@@ -183,6 +184,17 @@ private func ggMakeGeneratedMenuScreen(context: AccountContext, screen: GGMenuSc
             return
         }
         switch entryId {
+        case let .row(id) where id == "root.ghostConfigure":
+            handle.controller?.view.endEditing(true)
+            handle.open(screen: .category(.privacy), focusRowId: "ghostMode.group")
+        case let .row(id) where id == "root.ghostMode":
+            guard let menuContext = currentContext(), let ghostRow = GGMenuStorage.shared.rowsById["ghostMode.group"], case let .expandableGroup(master, _) = ghostRow.kind else {
+                return
+            }
+            let enabled = !master.value(in: menuContext)
+            master.set(enabled, in: menuContext)
+            GGGhostFeedback.haptic()
+            GGGhostFeedback.toast(text: enabled ? GGStrings.GhostMode.Toast.enabled : GGStrings.GhostMode.Toast.disabled, context: context)
         case let .category(rawValue):
             if let category = GGMenuCategory(rawValue: rawValue) {
                 handle.open(screen: .category(category), focusRowId: nil)
@@ -222,7 +234,10 @@ private func ggMakeGeneratedMenuScreen(context: AccountContext, screen: GGMenuSc
             break
         }
     }, toggle: { entryId, value in
-        guard let menuContext = currentContext(), case let .row(id) = entryId, let row = holder.row(id) else {
+        guard let menuContext = currentContext() else {
+            return
+        }
+        guard case let .row(id) = entryId, let row = holder.row(id) else {
             return
         }
         switch row.kind {
@@ -230,6 +245,10 @@ private func ggMakeGeneratedMenuScreen(context: AccountContext, screen: GGMenuSc
             binding.set(value, in: menuContext)
         case let .expandableGroup(master, _):
             master.set(value, in: menuContext)
+            if id == "ghostMode.group" {
+                GGGhostFeedback.haptic()
+                GGGhostFeedback.toast(text: value ? GGStrings.GhostMode.Toast.enabled : GGStrings.GhostMode.Toast.disabled, context: context)
+            }
         default:
             break
         }
@@ -307,9 +326,10 @@ private func ggMakeGeneratedMenuScreen(context: AccountContext, screen: GGMenuSc
         GGLocalization.shared.languageCodeSignal,
         statePromise.get(),
         accountPeer,
-        dynamicRows
+        dynamicRows,
+        handle.refreshSignal
     )
-    |> map { presentationData, _, _, state, accountPeer, dynamicRows -> (ItemListControllerState, (ItemListNodeState, GGMenuScreenArguments)) in
+    |> map { presentationData, _, _, state, accountPeer, dynamicRows, _ -> (ItemListControllerState, (ItemListNodeState, GGMenuScreenArguments)) in
         let menuContext = GGMenuContext(context: context, presentationData: presentationData, accountPeer: accountPeer, drafts: state.drafts, handle: handle)
         holder.menuContext = menuContext
         holder.token += 1
@@ -483,6 +503,25 @@ private func ggBuildRootEntries(menuContext: GGMenuContext, state: GGMenuScreenS
             }
         }
         return
+    }
+
+    if let exportRow = GGMenuStorage.shared.rowsById["menu.exportKeychain"], let importRow = GGMenuStorage.shared.rowsById["menu.importKeychain"] {
+        result.entries.append(GGMenuEntry(id: .sectionHeader("root.backup"), key: GGMenuSortKey(section: 2, rank: 0, order: 0, tie: ""), section: 2, payload: .sectionHeader(GGStrings.Menu.Settings.dataHeader), menuContext: menuContext))
+        result.entries.append(GGMenuEntry(id: .row("menu.exportKeychain"), key: GGMenuSortKey(section: 2, rank: 1, order: 0, tie: ""), section: 2, payload: .navigation(title: exportRow.title(), subtitle: exportRow.subtitle?(), label: exportRow.label?(menuContext), icon: exportRow.icon, enabled: true, destructive: false), menuContext: menuContext))
+        result.entries.append(GGMenuEntry(id: .row("menu.importKeychain"), key: GGMenuSortKey(section: 2, rank: 1, order: 1, tie: ""), section: 2, payload: .navigation(title: importRow.title(), subtitle: importRow.subtitle?(), label: importRow.label?(menuContext), icon: importRow.icon, enabled: true, destructive: false), menuContext: menuContext))
+        let keychainFooter: String
+        if let savedAt = GGSettingsKeychain.savedAt() {
+            keychainFooter = GGStrings.Menu.Settings.keychainFooterSaved(date: ggKeychainDateText(savedAt))
+        } else {
+            keychainFooter = GGStrings.Menu.Settings.keychainFooterEmpty
+        }
+        result.entries.append(GGMenuEntry(id: .sectionFooter("root.backup"), key: GGMenuSortKey(section: 2, rank: 2, order: 0, tie: ""), section: 2, payload: .footer(keychainFooter), menuContext: menuContext))
+    }
+
+    if let ghostRow = GGMenuStorage.shared.rowsById["ghostMode.group"], case let .expandableGroup(master, _) = ghostRow.kind {
+        result.entries.append(GGMenuEntry(id: .sectionHeader("root.ghost"), key: GGMenuSortKey(section: 2, rank: 3, order: 0, tie: ""), section: 2, payload: .sectionHeader(ghostRow.title()), menuContext: menuContext))
+        result.entries.append(GGMenuEntry(id: .row("root.ghostMode"), key: GGMenuSortKey(section: 2, rank: 4, order: 0, tie: ""), section: 2, payload: .navigation(title: ghostRow.title(), subtitle: ghostRow.subtitle?(), label: master.value(in: menuContext) ? GGStrings.GhostMode.Menu.disable : GGStrings.GhostMode.Menu.enable, icon: ghostRow.icon, enabled: true, destructive: false), menuContext: menuContext))
+        result.entries.append(GGMenuEntry(id: .row("root.ghostConfigure"), key: GGMenuSortKey(section: 2, rank: 4, order: 1, tie: ""), section: 2, payload: .navigation(title: GGStrings.GhostMode.Menu.configure, subtitle: nil, label: nil, icon: .system("slider.horizontal.3"), enabled: true, destructive: false), menuContext: menuContext))
     }
 
     var categoryEntries: [GGMenuEntry] = []

@@ -7,9 +7,12 @@ import TelegramPresentationData
 import AccountContext
 import ChatPresentationInterfaceState
 import ChatNavigationButton
+import AppBundle
+import GGCore
+import GGFeaturesShared
 import GGAppearanceSettings // GHOST: chat top bar options
 
-func leftNavigationButtonForChatInterfaceState(_ presentationInterfaceState: ChatPresentationInterfaceState, subject: ChatControllerSubject?, strings: PresentationStrings, currentButton: ChatNavigationButton?, target: Any?, selector: Selector?) -> ChatNavigationButton? {
+func leftNavigationButtonForChatInterfaceState(context: AccountContext, _ presentationInterfaceState: ChatPresentationInterfaceState, subject: ChatControllerSubject?, strings: PresentationStrings, currentButton: ChatNavigationButton?, target: Any?, selector: Selector?) -> ChatNavigationButton? {
     if let _ = presentationInterfaceState.interfaceState.selectionState {
         if case .messageOptions = presentationInterfaceState.subject {
             return nil
@@ -78,13 +81,36 @@ func leftNavigationButtonForChatInterfaceState(_ presentationInterfaceState: Cha
     // GHOST: no back button in chats (appearance.chatTopBar.hideBackButton): an empty spacer takes its
     // place (an empty title has no width, so no glass pill is drawn); the edge swipe still goes back
     if GGAppearanceSnapshot.current.hideBackButton, case .standard(.default) = presentationInterfaceState.mode {
-        if let currentButton, currentButton.action == .spacer {
-            return currentButton
-        }
-        return ChatNavigationButton(action: .spacer, buttonItem: UIBarButtonItem(title: "", style: .plain, target: nil, action: nil))
+        let account = context.account.id.gg
+        let isEnabled = presentationInterfaceState.chatLocation.peerId.map {
+            GGGhostPolicy.isEnabled(for: $0, account: account)
+        } ?? GGGhostSettings.isEnabled.value(for: account)
+        return ggGhostModeNavigationButton(
+            presentationInterfaceState: presentationInterfaceState,
+            isEnabled: isEnabled,
+            currentButton: currentButton,
+            target: target,
+            selector: selector
+        )
     }
     
     return nil
+}
+
+// GHOST: chat top bar ghost toggle. It is dimmed while ghost mode is off and full-strength primary
+// text color (the white ghost of the reference screen) while it is on. Callers invalidate
+// `currentButton` after toggling so the tint is rebuilt.
+func ggGhostModeNavigationButton(presentationInterfaceState: ChatPresentationInterfaceState, isEnabled: Bool, currentButton: ChatNavigationButton?, target: Any?, selector: Selector?) -> ChatNavigationButton {
+    if let currentButton, currentButton.action == .toggleGhostMode {
+        return currentButton
+    }
+    let navigationBar = presentationInterfaceState.theme.rootController.navigationBar
+    let color = isEnabled ? navigationBar.primaryTextColor : navigationBar.primaryTextColor.withAlphaComponent(0.35)
+    let imageName = isEnabled ? "GGSettingsUI/GhostFilled" : "GGSettingsUI/Ghost"
+    let image = generateTintedImage(image: UIImage(bundleImageName: imageName) ?? UIImage(bundleImageName: "GGSettingsUI/Ghost") ?? UIImage(systemName: "eye.slash"), color: color)
+    let buttonItem = UIBarButtonItem(image: image, style: .plain, target: target, action: selector)
+    buttonItem.accessibilityLabel = GGStrings.GhostMode.Menu.group
+    return ChatNavigationButton(action: .toggleGhostMode, buttonItem: buttonItem)
 }
 
 func rightNavigationButtonForChatInterfaceState(context: AccountContext, presentationInterfaceState: ChatPresentationInterfaceState, strings: PresentationStrings, currentButton: ChatNavigationButton?, target: Any?, selector: Selector?, chatInfoNavigationButton: ChatNavigationButton?, moreInfoNavigationButton: ChatNavigationButton?, sideListKind: ChatSideListKind?) -> ChatNavigationButton? {

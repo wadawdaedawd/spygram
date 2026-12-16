@@ -16,6 +16,9 @@ import TelegramBaseController
 import AccountContext
 import TelegramStringFormatting
 import OverlayStatusController
+import GGCore
+import GGFeaturesShared
+import GGSettingsUI
 import DeviceLocationManager
 import UrlEscaping
 import ContextUI
@@ -123,10 +126,33 @@ import ChatEmptyNode
 import ChatMediaInputStickerGridItem
 
 extension ChatControllerImpl {
+    @objc func ghostNavigationButtonAction() {
+        self.navigationButtonAction(.toggleGhostMode)
+    }
+
     func navigationButtonAction(_ action: ChatNavigationButtonAction) {
         switch action {
         case .spacer, .toggleInfoPanel:
             break
+        case .toggleGhostMode:
+            let account = self.context.account.id.gg
+            let enabled: Bool
+            let text: String
+            if let peerId = self.chatLocation.peerId {
+                enabled = !GGGhostPolicy.isEnabled(for: peerId, account: account)
+                GGGhostPolicy.setChatEnabled(enabled, for: peerId, account: account)
+                text = enabled ? GGStrings.GhostMode.Toast.chatEnabled : GGStrings.GhostMode.Toast.chatDisabled
+            } else {
+                enabled = !GGGhostPolicy.isEnabled(account)
+                GGGhostPolicy.setGlobalEnabled(enabled, account: account)
+                text = enabled ? GGStrings.GhostMode.Toast.enabled : GGStrings.GhostMode.Toast.disabled
+            }
+            GGGhostFeedback.haptic()
+            GGGhostFeedback.toast(text: text, context: self.context)
+            // Rebuild the top-bar buttons so the icon changes between gray (off) and the accent color (on).
+            self.leftNavigationButton = nil
+            self.ghostNavigationButton = nil
+            self.updateChatPresentationInterfaceState(transition: .immediate, interactive: false, { $0 })
         case .toggleSideList:
             self.toggleSideList()
         case .cancelMessageSelection:

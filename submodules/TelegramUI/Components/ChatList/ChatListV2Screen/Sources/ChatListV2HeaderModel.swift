@@ -3,6 +3,9 @@ import UIKit
 import AsyncDisplayKit
 import Display
 import SwiftSignalKit
+import AppBundle
+import GGCore
+import GGFeaturesShared
 import TelegramCore
 import TelegramPresentationData
 import TelegramUIPreferences
@@ -15,6 +18,7 @@ import TooltipUI
 import ChatListUI
 import ChatTitleView
 import AvatarNode
+import GGSettingsUI
 
 /// The header's per-location state (design section 4: `ChatListLocationContext` rewritten for v2, from the same
 /// signals): the title with the network status, proxy, lock and emoji status; the buttons (Edit/Done, Compose, the story
@@ -34,6 +38,7 @@ final class ChatListV2HeaderModel {
 
     private var titleDisposable: Disposable?
     private var stateDisposable: Disposable?
+    private var currentPresentationData: PresentationData?
 
     private(set) var chatListTitle: NetworkStatusTitle?
     /// A forum's title (`ChatListLocationContext.chatTitleComponent`).
@@ -42,10 +47,14 @@ final class ChatListV2HeaderModel {
     var rightButton: NavigationBarComponent.Button?
     var proxyButton: NavigationBarComponent.Button?
     var storyButton: NavigationBarComponent.Button?
+    var ghostButton: NavigationBarComponent.Button?
     private(set) var toolbar: Toolbar?
 
     var rightButtons: [NavigationBarComponent.Button] {
         var result: [NavigationBarComponent.Button] = []
+        if let ghostButton = self.ghostButton {
+            result.append(ghostButton)
+        }
         if let rightButton = self.rightButton {
             result.append(rightButton)
         }
@@ -533,12 +542,33 @@ final class ChatListV2HeaderModel {
                 self.ready.set(.single(true))
             }
         }
+
     }
 
     deinit {
         self.titleDisposable?.dispose()
         self.stateDisposable?.dispose()
         self.networkStatusAnnouncementTimer?.invalidate()
+    }
+
+    private func makeGhostButton(presentationData: PresentationData) -> NavigationBarComponent.Button {
+        // The button follows the global setting itself (`ChatListV2GhostButtonComponent`).
+        let account = self.context.account.id.gg
+        return NavigationBarComponent.Button(id: "gg.ghostMode",
+            content: .custom(AnyComponent(ChatListV2GhostButtonComponent(account: account, theme: presentationData.theme))),
+            action: { [weak self] _ in
+                guard let self else {
+                    return
+                }
+                // The list button is the global switch: it applies to every chat and clears the
+                // per-chat exceptions ("for everyone"), unlike a chat's own toggle.
+                let enabled = !GGGhostPolicy.isEnabled(account)
+                GGGhostPolicy.setGlobalEnabled(enabled, account: account)
+                GGGhostFeedback.haptic()
+                GGGhostFeedback.toast(text: enabled ? GGStrings.GhostMode.Toast.enabled : GGStrings.GhostMode.Toast.disabled, context: self.context)
+            },
+            accessibilityLabel: GGStrings.GhostMode.Menu.group
+        )
     }
 
     // MARK: The chat side list's header (CLC:7912-7986)
@@ -632,6 +662,7 @@ final class ChatListV2HeaderModel {
         presentationData: PresentationData,
         storyPostingAvailable: Bool
     ) {
+        self.currentPresentationData = presentationData
         let defaultTitle: String
         switch location {
         case let .chatList(groupId):
@@ -650,10 +681,12 @@ final class ChatListV2HeaderModel {
         var titleContent: NetworkStatusTitle
         
         if stateAndFilterId.state.editing {
+            self.ghostButton = nil
             if case .chatList(.root) = self.location {
                 self.rightButton = nil
                 self.storyButton = nil
                 self.proxyButton = nil
+                self.ghostButton = nil
             }
             let title = !stateAndFilterId.state.selectedPeerIds.isEmpty ? presentationData.strings.ChatList_SelectedChats(Int32(stateAndFilterId.state.selectedPeerIds.count)) : defaultTitle
             
@@ -666,10 +699,12 @@ final class ChatListV2HeaderModel {
             titleContent = NetworkStatusTitle(text: title, activity: false, hasProxy: false, connectsViaProxy: false, isPasscodeSet: false, isManuallyLocked: false, peerStatus: peerStatus)
             let _ = animated
         } else if isReorderingTabs {
+            self.ghostButton = nil
             if case .chatList(.root) = self.location {
                 self.rightButton = nil
                 self.storyButton = nil
                 self.proxyButton = nil
+                self.ghostButton = nil
             }
             self.leftButton = NavigationBarComponent.Button(id: "done",
                 content: .text(title: presentationData.strings.Common_Done, isBold: true),
@@ -760,6 +795,10 @@ final class ChatListV2HeaderModel {
                 } else {
                     self.storyButton = nil
                 }
+
+                self.ghostButton = self.makeGhostButton(
+                    presentationData: presentationData
+                )
             } else {
                 let screen = self.screen
                 self.rightButton = NavigationBarComponent.Button(id: "more",
@@ -773,6 +812,9 @@ final class ChatListV2HeaderModel {
                         }
                         screen.openArchiveMoreMenu(sourceView: sourceView, gesture: gesture)
                     }
+                )
+                self.ghostButton = self.makeGhostButton(
+                    presentationData: presentationData
                 )
             }
             

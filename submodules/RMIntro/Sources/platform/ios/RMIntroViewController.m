@@ -406,7 +406,7 @@ typedef enum {
         
         // GHOST: client branding — Telegram's animated logo is not drawn; the app's own icon stands
         // still in its place (the view keeps its frame, layout and entrance animation)
-        UIImage *ggLogo = [UIImage imageNamed:@"GhostgramIcon@3x"];
+        UIImage *ggLogo = [UIImage imageNamed:@"SpyWinterDefaultIcon@3x"];
         if (ggLogo != nil) {
             _glkView.delegate = nil;
             CGFloat logoSide = isIpad ? 144.0f : 120.0f;

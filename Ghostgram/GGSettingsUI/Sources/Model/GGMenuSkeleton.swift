@@ -133,6 +133,18 @@ private struct GGSkeletonTab {
     let info: () -> String
     let icon: GGMenuIcon
     let emoji: String
+    let topView: GGMenuTopView?
+
+    init(id: GGMenuTabID, section: GGMenuSectionID, order: Int, title: @escaping () -> String, info: @escaping () -> String, icon: GGMenuIcon, emoji: String, topView: GGMenuTopView? = nil) {
+        self.id = id
+        self.section = section
+        self.order = order
+        self.title = title
+        self.info = info
+        self.icon = icon
+        self.emoji = emoji
+        self.topView = topView
+    }
 }
 
 private func ggSkeletonTabs() -> [GGSkeletonTab] {
@@ -168,7 +180,7 @@ private func ggSkeletonTabs() -> [GGSkeletonTab] {
         GGSkeletonTab(id: .moreVpn, section: .moreTabs, order: 100, title: { GGStrings.Menu.Tab.More.vpn }, info: { GGStrings.Menu.Tab.More.vpnInfo }, icon: .bundle("Chat/Context Menu/Globe"), emoji: "🛡"),
         GGSkeletonTab(id: .moreFakeGifts, section: .moreTabs, order: 300, title: { GGStrings.Menu.Tab.More.fakeGifts }, info: { GGStrings.Menu.Tab.More.fakeGiftsInfo }, icon: .bundle("Chat/Context Menu/Gift"), emoji: "🎁"),
         GGSkeletonTab(id: .moreGhostgramSettings, section: .moreTabs, order: 400, title: { GGStrings.Menu.Tab.More.ghostgramSettings }, info: { GGStrings.Menu.Tab.More.ghostgramSettingsInfo }, icon: .bundle("Chat/Context Menu/Settings"), emoji: "⚙️"),
-        GGSkeletonTab(id: .moreAbout, section: .moreTabs, order: 500, title: { GGStrings.Menu.Tab.More.about }, info: { GGStrings.Menu.Tab.More.aboutInfo }, icon: .bundle("Chat/Context Menu/Info"), emoji: "👻")
+        GGSkeletonTab(id: .moreAbout, section: .moreTabs, order: 500, title: { GGStrings.Menu.Tab.More.about }, info: { GGStrings.Menu.Tab.More.aboutInfo }, icon: .bundle("Chat/Context Menu/Info"), emoji: "👻", topView: GGMenuTopView(content: .image("GGSettingsUI/SpygramChannelLogo"), text: { "@spygramapp" }))
     ]
 }
 
@@ -197,7 +209,7 @@ func ggRegisterMenuSkeleton() {
                 id: tab.id,
                 parent: GGMenuStorage.shared.sectionsById[tab.section]?.screen ?? .root,
                 title: tab.title,
-                topView: GGMenuTopView(content: .emoji(emoji), text: info),
+                topView: tab.topView ?? GGMenuTopView(content: .emoji(emoji), text: info),
                 searchKeywords: { [info()] }
             ),
             linkIn: tab.section,

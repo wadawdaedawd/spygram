@@ -91,6 +91,7 @@ public final class SharedWakeupManager {
     private var managedPausedInBackgroundPlayer: Disposable?
     private var keepIdleDisposable: Disposable?
     private var silenceAudioRenderer: MediaPlayerAudioRenderer?
+    private var localNotificationKeepAlive: GGBackgroundKeepAlive?
     
     private var accountsAndTasks: [(Account, Bool, AccountTasks)] = []
     
@@ -1114,56 +1115,44 @@ public final class SharedWakeupManager {
             }
         }
         
-        self.updateAccounts(hasTasks: hasTasksForBackgroundExtension, endTaskAfterTransactionsComplete: endTaskAfterTransactionsComplete)
-        
-        /*if !self.inForeground && pendingMessageCount != 0 && !self.hasActiveAudioSession {
-            if self.silenceAudioRenderer == nil {
-                let audioSession = AVAudioSession()
-                let _ = try? audioSession.setCategory(.ambient)
-                let _ = try? audioSession.setMode(.default)
-                let silenceAudioRenderer = MediaPlayerAudioRenderer(
-                    audioSession: .custom({ control in
-                        let _ = try? audioSession.setActive(true)
-                        control.activate()
-                        
-                        return EmptyDisposable
-                    }),
-                    forAudioVideoMessage: false,
-                    playAndRecord: false,
-                    useVoiceProcessingMode: false,
-                    soundMuted: false,
-                    ambient: true,
-                    mixWithOthers: true,
-                    forceAudioToSpeaker: false,
-                    baseRate: 1.0,
-                    audioLevelPipe: ValuePipe(),
-                    updatedRate: {},
-                    audioPaused: {}
-                )
-                self.silenceAudioRenderer = silenceAudioRenderer
-                silenceAudioRenderer.start()
+        // GHOST: local notifications on builds without APNs need the process and the account
+        // connection to stay alive while the app is in the background. Silent audio with the
+        // `audio` background mode keeps the app running until it is force-quit.
+        let wantsLocalNotificationKeepAlive = !self.inForeground && GGLocalNotifications.isEnabled && !self.hasActiveAudioSession && !hasActiveCalls && !self.accountsAndTasks.isEmpty
+        if wantsLocalNotificationKeepAlive {
+            if self.localNotificationKeepAlive == nil {
+                let keepAlive = GGBackgroundKeepAlive()
+                if keepAlive.start() {
+                    self.localNotificationKeepAlive = keepAlive
+                    Logger.shared.log("Wakeup", "local-notification keepalive started")
+                } else {
+                    Logger.shared.log("Wakeup", "local-notification keepalive failed to start")
+                }
             }
-        } else if let silenceAudioRenderer = self.silenceAudioRenderer {
-            self.silenceAudioRenderer = nil
-            silenceAudioRenderer.stop()
-        }*/
+        } else if let keepAlive = self.localNotificationKeepAlive {
+            self.localNotificationKeepAlive = nil
+            keepAlive.stop(deactivateSession: !self.hasActiveAudioSession && !hasActiveCalls)
+            Logger.shared.log("Wakeup", "local-notification keepalive stopped")
+        }
+
+        self.updateAccounts(hasTasks: hasTasksForBackgroundExtension, endTaskAfterTransactionsComplete: endTaskAfterTransactionsComplete)
     }
     
     private func updateAccounts(hasTasks: Bool, endTaskAfterTransactionsComplete: UIBackgroundTaskIdentifier?) {
         let hasBackgroundLocationTask = self.accountsAndTasks.contains(where: { $0.2.backgroundLocation })
         
-        if self.inForeground || self.hasActiveAudioSession || self.isInBackgroundExtension || self.backgroundProcessingTaskId != nil || self.backgroundStoryProcessingTaskId != nil || hasBackgroundLocationTask || (hasTasks && self.currentExternalCompletion != nil) || self.activeExplicitExtensionTimer != nil || self.silenceAudioRenderer != nil {
+        if self.inForeground || self.hasActiveAudioSession || self.isInBackgroundExtension || self.backgroundProcessingTaskId != nil || self.backgroundStoryProcessingTaskId != nil || hasBackgroundLocationTask || (hasTasks && self.currentExternalCompletion != nil) || self.activeExplicitExtensionTimer != nil || self.silenceAudioRenderer != nil || self.localNotificationKeepAlive != nil {
             Logger.shared.log("Wakeup", "enableBeginTransactions: true (active)")
             
             for (account, primary, tasks) in self.accountsAndTasks {
                 account.postbox.setCanBeginTransactions(true)
                 
-                if (self.inForeground && primary) || !tasks.isEmpty || (self.activeExplicitExtensionTimer != nil && primary) {
+                if (self.inForeground && primary) || !tasks.isEmpty || (self.activeExplicitExtensionTimer != nil && primary) || self.localNotificationKeepAlive != nil || GGLocalNotifications.isEnabled {
                     account.shouldBeServiceTaskMaster.set(.single(.always))
                 } else {
                     account.shouldBeServiceTaskMaster.set(.single(.never))
                 }
-                account.shouldExplicitelyKeepWorkerConnections.set(.single(tasks.backgroundAudio || tasks.backgroundLocation || tasks.importantTasks.pendingStoryCount != 0 || tasks.importantTasks.pendingMessageCount != 0))
+                account.shouldExplicitelyKeepWorkerConnections.set(.single(tasks.backgroundAudio || tasks.backgroundLocation || tasks.importantTasks.pendingStoryCount != 0 || tasks.importantTasks.pendingMessageCount != 0 || self.localNotificationKeepAlive != nil || GGLocalNotifications.isEnabled))
                 account.shouldKeepOnlinePresence.set(.single(primary && self.inForeground))
                 account.applicationInForeground.set(.single(self.inForeground))
                 account.shouldKeepBackgroundDownloadConnections.set(.single(tasks.backgroundDownloads))

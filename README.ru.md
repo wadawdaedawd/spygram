@@ -1,16 +1,16 @@
-# Ghostgram
+# Spygram
 
 [English](README.md) · **Русский**
 
-Ghostgram — неофициальный клиент Telegram для iOS. Он собран на официальном исходном коде
+Spygram — неофициальный клиент Telegram для iOS. Он собран на официальном исходном коде
 [Telegram iOS](https://github.com/TelegramMessenger/Telegram-iOS) (13.0) и добавляет функции
-приватности, истории сообщений и оформления. Все они в одном меню: **Настройки → Ghostgram**.
+приватности, истории сообщений и оформления. Все они в одном меню: **Настройки → Spygram**.
 
-Ghostgram не связан с Telegram.
+Spygram не связан с Telegram.
 
-- Канал: [@ghostgrama](https://t.me/ghostgrama)
-- Чат: [@ghostgramchat](https://t.me/ghostgramchat)
-- Форум: [@ghostgramforum](https://t.me/ghostgramforum)
+- Канал: [@spygramapp](https://t.me/spygramapp)
+- Чат: [@spygramappchat](https://t.me/spygramappchat)
+- Форум: [Spygram Forum](https://t.me/+kFupcSbpZh44Zjcy)
 
 ## Функции
 
@@ -77,7 +77,7 @@ Ghostgram не связан с Telegram.
 - **Дополнительно:** встроенный Safari или другой браузер, картинка в картинке для YouTube, IP и api_id в
   сеансах, «Недавние действия» и «Администраторы» в меню, больше вариантов отключения звука и кэша, без
   предложений Premium.
-- **Настройки Ghostgram:** язык, экспорт и импорт всех настроек, сброс.
+- **Настройки Spygram:** язык, экспорт и импорт всех настроек, сброс.
 
 Интерфейс на английском, русском, украинском и арабском.
 
@@ -119,7 +119,7 @@ Ghostgram не связан с Telegram.
 
    Нужны сертификат распространения (`.p12` с пустым паролем) в `build-system/ghostgram-codesigning/certs`
    и профили приложения и его расширений в `build-system/ghostgram-codesigning/profiles`. Результат —
-   `build-output/ipa/Ghostgram.ipa`.
+   `build-output/ipa/Spygram.ipa`.
 
 Оба скрипта привязывают Bazel к Xcode, выбранному через `xcode-select` (`build-system/GGXcodeConfig.sh`),
 и накладывают патчи из `build-system/GGPatches` на подмодули `rules_apple` и `tgcalls`. Файл конфигурации,
@@ -137,16 +137,16 @@ Ghostgram/Features/Vless/Core/build-core.sh
 
 ## Устройство кода
 
-- `Ghostgram/` — всё, что добавляет Ghostgram: `GGCore` (настройки, строки, журнал), `GGHooks` (места, где
-  Ghostgram подключается к коду Telegram), `GGSettingsUI` (меню), `Features/` (функции), `Strings/`
+- `Ghostgram/` — всё, что добавляет Spygram: `GGCore` (настройки, строки, журнал), `GGHooks` (места, где
+  Spygram подключается к коду Telegram), `GGSettingsUI` (меню), `Features/` (функции), `Strings/`
   (переводы; `generate.py` собирает таблицы строк, `check.py` их проверяет).
 - Остальное дерево — Telegram iOS. Правки в собственных файлах Telegram минимальные и вызывают `GGHooks`.
 
 ## Лицензия
 
-Ghostgram распространяется по [GNU General Public License v2](LICENSE), как и исходный код Telegram iOS,
+Spygram распространяется по [GNU General Public License v2](LICENSE), как и исходный код Telegram iOS,
 на котором он построен. У сторонних компонентов свои лицензии; их список есть в приложении
-(**Настройки → Ghostgram → О приложении → Сторонние компоненты**).
+(**Настройки → Spygram → О приложении → Сторонние компоненты**).
 
 Если собираешь своё приложение из этого кода, соблюдай
 [правила Telegram для разработчиков](https://github.com/TelegramMessenger/Telegram-iOS#creating-your-telegram-application):

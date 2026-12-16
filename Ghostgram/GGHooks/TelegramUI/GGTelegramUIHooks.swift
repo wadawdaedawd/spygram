@@ -5,6 +5,7 @@
 import Foundation
 import UIKit
 import ObjectiveC
+import UserNotifications
 import AsyncDisplayKit
 import Display
 import SwiftSignalKit
@@ -67,9 +68,36 @@ func ggApplicationDidLaunch(appGroupPath: String) {
     GGHookRegistry.freeze()
 }
 
+#if DEBUG
+private var ggTestLocalNotificationScheduled = false
+#endif
+
 func ggApplicationDidBecomeActive() {
     GGForegroundTaskScheduler.shared.applicationDidBecomeActive()
     GGLifecycleHooks.notifyDidBecomeActive()
+    #if DEBUG
+    if !ggTestLocalNotificationScheduled, ProcessInfo.processInfo.environment["GG_TEST_LOCAL_NOTIFICATION"] == "1" {
+        ggTestLocalNotificationScheduled = true
+        let center = UNUserNotificationCenter.current()
+        let testMode = ProcessInfo.processInfo.environment["GG_TEST_LOCAL_NOTIFICATION"] ?? ""
+        let options: UNAuthorizationOptions = testMode == "2" ? [.provisional] : [.alert, .sound, .badge]
+        center.requestAuthorization(options: options) { granted, _ in
+            guard granted else {
+                return
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+                let content = UNMutableNotificationContent()
+                content.title = "Spygram"
+                content.body = "Local notification test"
+                content.sound = .default
+                content.categoryIdentifier = "c"
+                content.userInfo = [GGLocalNotifications.markerKey: true]
+                let request = UNNotificationRequest(identifier: "gg-test-local", content: content, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 1.0, repeats: false))
+                center.add(request, withCompletionHandler: nil)
+            }
+        }
+    }
+    #endif
 }
 
 func ggApplicationWillResignActive() {

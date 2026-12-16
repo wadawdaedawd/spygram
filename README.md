@@ -1,16 +1,16 @@
-# Ghostgram
+# Spygram
 
 **English** · [Русский](README.ru.md)
 
-Ghostgram is an unofficial Telegram client for iOS. It is built on the official
+Spygram is an unofficial Telegram client for iOS. It is built on the official
 [Telegram iOS](https://github.com/TelegramMessenger/Telegram-iOS) source code (13.0) and adds privacy,
-message history and customization features. All of them are in one menu: **Settings → Ghostgram**.
+message history and customization features. All of them are in one menu: **Settings → Spygram**.
 
-Ghostgram is not affiliated with Telegram.
+Spygram is not affiliated with Telegram.
 
-- Channel: [@ghostgrama](https://t.me/ghostgrama)
-- Chat: [@ghostgramchat](https://t.me/ghostgramchat)
-- Forum: [@ghostgramforum](https://t.me/ghostgramforum)
+- Channel: [@spygramapp](https://t.me/spygramapp)
+- Chat: [@spygramappchat](https://t.me/spygramappchat)
+- Forum: [Spygram Forum](https://t.me/+kFupcSbpZh44Zjcy)
 
 ## Features
 
@@ -79,7 +79,7 @@ Ghostgram is not affiliated with Telegram.
 - **Fake gifts:** gifts on your profile that only you see.
 - **Extras:** in-app Safari or another browser, picture in picture for YouTube, IP and api_id in sessions,
   "Recent Actions" and "Administrators" in menus, more mute and cache options, no Premium offers.
-- **Ghostgram settings:** language, export and import of all settings, reset.
+- **Spygram settings:** language, export and import of all settings, reset.
 
 The interface is in English, Russian, Ukrainian and Arabic.
 
@@ -122,7 +122,7 @@ run.
 
    It needs a distribution certificate (`.p12` with an empty password) in
    `build-system/ghostgram-codesigning/certs` and profiles for the app and its extensions in
-   `build-system/ghostgram-codesigning/profiles`. The result is `build-output/ipa/Ghostgram.ipa`.
+   `build-system/ghostgram-codesigning/profiles`. The result is `build-output/ipa/Spygram.ipa`.
 
 Both scripts pin Bazel to the Xcode chosen with `xcode-select` (`build-system/GGXcodeConfig.sh`) and apply
 the patches from `build-system/GGPatches` to the `rules_apple` and `tgcalls` submodules. The configuration
@@ -140,7 +140,7 @@ says that the core is not included.
 
 ## Code layout
 
-- `Ghostgram/` — everything Ghostgram adds: `GGCore` (settings, strings, logging), `GGHooks` (the points
+- `Ghostgram/` — everything Spygram adds: `GGCore` (settings, strings, logging), `GGHooks` (the points
   where Ghostgram connects to Telegram's code), `GGSettingsUI` (the menu), `Features/` (the features),
   `Strings/` (translations; `generate.py` builds the string tables, `check.py` checks them).
 - The rest of the tree is Telegram iOS. Changes to Telegram's own files are kept small and call into
@@ -148,9 +148,9 @@ says that the core is not included.
 
 ## License
 
-Ghostgram is distributed under the [GNU General Public License v2](LICENSE), like the Telegram iOS source
+Spygram is distributed under the [GNU General Public License v2](LICENSE), like the Telegram iOS source
 code it is based on. Third-party components keep their own licenses; the list is in the app
-(**Settings → Ghostgram → About → Third-Party Components**).
+(**Settings → Spygram → About → Third-Party Components**).
 
 If you build your own app from this code, follow Telegram's
 [rules for developers](https://github.com/TelegramMessenger/Telegram-iOS#creating-your-telegram-application):

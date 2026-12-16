@@ -1,5 +1,5 @@
 {
-	"bundle_id": "org.ghostgram.app",
+	"bundle_id": "org.spygram.app",
 	"api_id": "<api_id из my.telegram.org>",
 	"api_hash": "<api_hash из my.telegram.org>",
 	"team_id": "<Apple Team ID>",

@@ -18,7 +18,10 @@ import ComponentFlow
 import ComponentDisplayAdapters
 import ChatTitleView
 import EmojiStatusComponent
+import ChatNavigationButton
 import GGAppearanceSettings // GHOST: chat top bar options
+import GGCore
+import GGFeaturesShared
 
 extension ChatControllerImpl {
     func updateRightNavigationButtons(presentationInterfaceState: ChatPresentationInterfaceState, transition: ContainedViewLayoutTransition) {
@@ -53,12 +56,39 @@ extension ChatControllerImpl {
             self.secondaryRightNavigationButton = nil
         }
 
+        // GHOST: the ghost toggle sits in the top bar of every standard chat and channel. With the back
+        // button hidden it takes the left slot; otherwise it is added after the usual right-hand buttons.
+        var ghostButton: ChatNavigationButton?
+        if case .standard(.default) = presentationInterfaceState.mode, !GGAppearanceSnapshot.current.hideBackButton {
+            let account = self.context.account.id.gg
+            let isEnabled = self.chatLocation.peerId.map {
+                GGGhostPolicy.isEnabled(for: $0, account: account)
+            } ?? GGGhostSettings.isEnabled.value(for: account)
+            ghostButton = ggGhostModeNavigationButton(
+                presentationInterfaceState: presentationInterfaceState,
+                isEnabled: isEnabled,
+                currentButton: themeUpdated ? nil : self.ghostNavigationButton,
+                target: self,
+                selector: #selector(self.ghostNavigationButtonAction)
+            )
+        }
+        if let button = ghostButton {
+            if self.ghostNavigationButton != button {
+                if let currentButton = self.ghostNavigationButton?.action, currentButton == button.action {
+                    buttonsAnimated = false
+                }
+                self.ghostNavigationButton = button
+            }
+        } else if self.ghostNavigationButton != nil {
+            self.ghostNavigationButton = nil
+        }
+
         // The sidebar button stays outermost, with Saved Messages' search before it.
         let rightBarButtons: [UIBarButtonItem]
         if self.rightNavigationButton?.action == .toggleSideList {
-            rightBarButtons = [self.secondaryRightNavigationButton, self.rightNavigationButton].compactMap { $0?.buttonItem }
+            rightBarButtons = [self.secondaryRightNavigationButton, self.rightNavigationButton, self.ghostNavigationButton].compactMap { $0?.buttonItem }
         } else {
-            rightBarButtons = [self.rightNavigationButton, self.secondaryRightNavigationButton].compactMap { $0?.buttonItem }
+            rightBarButtons = [self.rightNavigationButton, self.secondaryRightNavigationButton, self.ghostNavigationButton].compactMap { $0?.buttonItem }
         }
         var rightBarButtonsUpdated = false
         let currentRightBarButtons = self.navigationItem.rightBarButtonItems ?? []
@@ -616,7 +646,7 @@ func updateChatPresentationInterfaceStateImpl(
         selfController.stateServiceTasks.removeValue(forKey: id)?.dispose()
     }
     
-    if let button = leftNavigationButtonForChatInterfaceState(updatedChatPresentationInterfaceState, subject: selfController.subject, strings: updatedChatPresentationInterfaceState.strings, currentButton: selfController.leftNavigationButton, target: selfController, selector: #selector(selfController.leftNavigationButtonAction)) {
+    if let button = leftNavigationButtonForChatInterfaceState(context: selfController.context, updatedChatPresentationInterfaceState, subject: selfController.subject, strings: updatedChatPresentationInterfaceState.strings, currentButton: selfController.leftNavigationButton, target: selfController, selector: #selector(selfController.leftNavigationButtonAction)) {
         if selfController.leftNavigationButton != button {
             var animated = transition.isAnimated
             if let currentButton = selfController.leftNavigationButton?.action, currentButton == button.action {

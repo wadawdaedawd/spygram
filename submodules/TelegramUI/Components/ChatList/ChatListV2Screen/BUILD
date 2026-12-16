@@ -11,6 +11,9 @@ swift_library(
         "-warnings-as-errors",
     ],
     deps = [
+        "//Ghostgram/GGCore:GGCore",
+        "//Ghostgram/Features/Shared:GGFeaturesShared",
+        "//Ghostgram/GGSettingsUI:GGSettingsUI",
         "//submodules/AccountContext:AccountContext",
         "//submodules/Display:Display",
         "//submodules/ComponentFlow:ComponentFlow",

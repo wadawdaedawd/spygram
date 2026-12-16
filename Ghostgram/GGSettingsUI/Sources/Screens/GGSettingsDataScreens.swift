@@ -55,6 +55,17 @@ func ggRegisterBuiltInRows() {
         })
     ))
     GGMenuRegistry.register(GGMenuRow(
+        id: "menu.exportKeychain",
+        section: .ghostgramSettingsData,
+        order: 150,
+        title: { GGStrings.Menu.Settings.keychainExportSettings },
+        subtitle: { GGStrings.Menu.Settings.keychainExportInfo },
+        icon: .bundle("Chat/Context Menu/Lock"),
+        kind: .action({ menuContext in
+            ggExportSettingsToKeychain(menuContext: menuContext)
+        })
+    ))
+    GGMenuRegistry.register(GGMenuRow(
         id: "menu.import",
         section: .ghostgramSettingsData,
         order: 200,
@@ -63,6 +74,17 @@ func ggRegisterBuiltInRows() {
         icon: .bundle("Chat/Context Menu/Download"),
         kind: .action({ menuContext in
             ggPickSettingsFile(menuContext: menuContext)
+        })
+    ))
+    GGMenuRegistry.register(GGMenuRow(
+        id: "menu.importKeychain",
+        section: .ghostgramSettingsData,
+        order: 250,
+        title: { GGStrings.Menu.Settings.keychainImportSettings },
+        subtitle: { GGStrings.Menu.Settings.keychainImportInfo },
+        icon: .bundle("Chat/Context Menu/Download"),
+        kind: .action({ menuContext in
+            ggImportSettingsFromKeychain(menuContext: menuContext)
         })
     ))
     GGMenuRegistry.register(GGMenuRow(
@@ -156,7 +178,7 @@ private func ggExportSettings(menuContext: GGMenuContext) {
     let formatter = DateFormatter()
     formatter.locale = Locale(identifier: "en_US_POSIX")
     formatter.dateFormat = "yyyy-MM-dd"
-    let fileName = "ghostgram-settings-\(formatter.string(from: Date())).json"
+    let fileName = "spygram-settings-\(formatter.string(from: Date())).json"
 
     Queue.concurrentDefaultQueue().async {
         let directory = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("ghostgram-export", isDirectory: true)
@@ -179,6 +201,55 @@ private func ggExportSettings(menuContext: GGMenuContext) {
             menuContext.presentNative(activityController)
         }
     }
+}
+
+/// The Keychain backup is the same export document as the file export. It lives on the device
+/// across app reinstalls, so the import row can feed it through the normal diff screen.
+private func ggExportSettingsToKeychain(menuContext: GGMenuContext) {
+    let presentationData = menuContext.presentationData
+    menuContext.present(textAlertController(context: menuContext.context, title: GGStrings.Menu.Settings.keychainExportConfirmTitle, text: GGStrings.Menu.Settings.keychainExportConfirmText, actions: [
+        TextAlertAction(type: .genericAction, title: presentationData.strings.Common_Cancel, action: {}),
+        TextAlertAction(type: .genericAction, title: GGStrings.Menu.Settings.keychainExportSettings, action: {
+            let store = GGSettingsStore.shared
+            let data = store.exportData(accounts: store.registeredAccounts)
+            Queue.concurrentDefaultQueue().async {
+                let saved = GGSettingsKeychain.save(data)
+                Queue.mainQueue().async {
+                    menuContext.presentToast(saved ? GGStrings.Menu.Settings.keychainExportDone : GGStrings.Menu.Settings.keychainExportFailed)
+                    if saved {
+                        menuContext.refresh()
+                    }
+                }
+            }
+        })
+    ]))
+}
+
+private func ggImportSettingsFromKeychain(menuContext: GGMenuContext) {
+    Queue.concurrentDefaultQueue().async {
+        let data = GGSettingsKeychain.load()
+        Queue.mainQueue().async {
+            guard let data else {
+                menuContext.presentToast(GGStrings.Menu.Settings.keychainImportMissing)
+                return
+            }
+            let presentationData = menuContext.presentationData
+            menuContext.present(textAlertController(context: menuContext.context, title: GGStrings.Menu.Settings.keychainImportConfirmTitle, text: GGStrings.Menu.Settings.keychainImportConfirmText, actions: [
+                TextAlertAction(type: .genericAction, title: presentationData.strings.Common_Cancel, action: {}),
+                TextAlertAction(type: .genericAction, title: GGStrings.Menu.Settings.keychainImportSettings, action: {
+                    ggPreviewImport(data: data, menuContext: menuContext)
+                })
+            ]))
+        }
+    }
+}
+
+func ggKeychainDateText(_ date: Date) -> String {
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: GGLocalization.shared.languageCode)
+    formatter.dateStyle = .medium
+    formatter.timeStyle = .short
+    return formatter.string(from: date)
 }
 
 // MARK: - Import

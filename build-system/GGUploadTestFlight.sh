@@ -1,9 +1,9 @@
 #!/bin/bash
-# Upload a Ghostgram IPA to TestFlight (App Store Connect).
+# Upload a Spygram IPA to TestFlight (App Store Connect).
 #
-#   build-system/GGUploadTestFlight.sh [path/to/Ghostgram.ipa]
+#   build-system/GGUploadTestFlight.sh [path/to/Spygram.ipa]
 #
-# Default IPA: build-output/ipa/Ghostgram.ipa (what GGBuildRelease.sh produces).
+# Default IPA: build-output/ipa/Spygram.ipa (what GGBuildRelease.sh produces).
 # Key:  build-system/ghostgram-appstoreconnect.json (gitignored) — {"keyId": "...", "issuerId": "..."};
 #       the private key itself is ~/.appstoreconnect/private_keys/AuthKey_<keyId>.p8, where altool
 #       looks for it. Never print the issuer or the key.
@@ -12,7 +12,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-IPA="${1:-build-output/ipa/Ghostgram.ipa}"
+IPA="${1:-build-output/ipa/Spygram.ipa}"
 CONFIG="build-system/ghostgram-appstoreconnect.json"
 
 [ -f "$IPA" ] || { echo "ERROR: $IPA is missing. Build it first: build-system/GGBuildRelease.sh <buildNumber>" >&2; exit 1; }
@@ -34,7 +34,7 @@ echo "ipa        : $IPA"
 echo "app        : $BUNDLE_ID $VERSION ($BUILD)"
 echo "key        : $KEY_ID"
 echo
-[ "$BUNDLE_ID" = "org.ghostgram.app" ] || { echo "ERROR: unexpected bundle id $BUNDLE_ID." >&2; exit 1; }
+[ "$BUNDLE_ID" = "org.spygram.app" ] || { echo "ERROR: unexpected bundle id $BUNDLE_ID." >&2; exit 1; }
 
 xcrun altool --upload-app -f "$IPA" -t ios --apiKey "$KEY_ID" --apiIssuer "$ISSUER_ID" 2>&1 | grep -v '^$'
 status=${PIPESTATUS[0]}

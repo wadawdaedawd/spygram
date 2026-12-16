@@ -53,10 +53,10 @@ enum GGGhostCoreHandlers {
             return nil
         }
         GGGhostPeerTraits.shared.learn(request.peer, account: account)
-        if !GGGhostPolicy.isEnabled(account) {
+        let peerId = request.peer.id
+        if !GGGhostPolicy.isEnabled(for: peerId, account: account) {
             return nil
         }
-        let peerId = request.peer.id
         guard let activity = request.activity else {
             // "Stopped typing" only where a start actually went out.
             return GGGhostPresence.shared.takeActivityEnd(for: peerId, account: account) ? nil : false
@@ -102,7 +102,7 @@ enum GGGhostCoreHandlers {
             }
             if !GGGhostPolicy.hides(.readReceipts, peerId: peerId, account: account) {
                 // Only worth remembering while ghost mode is on or a kept read is now superseded.
-                if GGGhostPolicy.isEnabled(account) || ledger.keptRead(account: account, key: key) != nil {
+                if GGGhostPolicy.isEnabled(for: peerId, account: account) || ledger.keptRead(account: account, key: key) != nil {
                     if let maxId = maxId {
                         ledger.noteServerRead(account: account, key: key, maxId: maxId)
                     } else {
@@ -146,7 +146,7 @@ enum GGGhostCoreHandlers {
                 ledger.dropLocalRead(account: account, key: key)
             }
             if !GGGhostPolicy.hides(.readReceipts, peerId: peerId, account: account) {
-                if GGGhostPolicy.isEnabled(account) || ledger.keptRead(account: account, key: key) != nil {
+                if GGGhostPolicy.isEnabled(for: peerId, account: account) || ledger.keptRead(account: account, key: key) != nil {
                     ledger.noteServerRead(account: account, key: key, maxId: maxId)
                 }
                 return nil

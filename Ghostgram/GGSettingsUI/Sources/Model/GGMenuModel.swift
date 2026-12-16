@@ -128,6 +128,26 @@ public struct GGMenuBinding<Value: GGSettingValue> {
         )
     }
 
+    /// A row whose stored value is computed or written through feature logic rather than a single
+    /// setting (for example a master switch that clears per-chat exceptions when toggled).
+    public static func custom(
+        key: String,
+        requiresRestart: Bool = false,
+        read: @escaping (GGAccountID) -> Value,
+        write: @escaping (Value, GGAccountID) -> Void,
+        isDefaultValue: @escaping (GGAccountID) -> Bool,
+        resetValue: @escaping (GGAccountID) -> Void
+    ) -> GGMenuBinding<Value> {
+        return GGMenuBinding<Value>(
+            key: key,
+            requiresRestart: requiresRestart,
+            read: read,
+            write: write,
+            isDefaultValue: isDefaultValue,
+            resetValue: resetValue
+        )
+    }
+
     public func value(in context: GGMenuContext) -> Value {
         return self.read(context.accountID)
     }
@@ -321,6 +341,8 @@ public struct GGMenuTopView {
         case emoji(String)
         /// Name of a bundled `.tgs` (as `AnimatedStickerNodeLocalFileSource(name:)` expects).
         case animation(String)
+        /// Name of a bundled image (as `UIImage(bundleImageName:)` expects).
+        case image(String)
     }
 
     public let content: Content

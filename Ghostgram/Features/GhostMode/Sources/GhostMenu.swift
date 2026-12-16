@@ -46,7 +46,21 @@ enum GGGhostMenu {
             order: 100,
             title: { GGStrings.GhostMode.Menu.group },
             subtitle: { GGStrings.GhostMode.Menu.groupInfo },
-            kind: .expandableGroup(master: .account(GGGhostSettings.isEnabled), children: [
+            kind: .expandableGroup(master: .custom(
+                key: GGGhostSettings.isEnabled.key,
+                read: { account in
+                    return GGGhostPolicy.isEnabled(account)
+                },
+                write: { value, account in
+                    GGGhostPolicy.setGlobalEnabled(value, account: account)
+                },
+                isDefaultValue: { account in
+                    return !GGGhostPolicy.isEnabled(account)
+                },
+                resetValue: { account in
+                    GGGhostPolicy.setGlobalEnabled(false, account: account)
+                }
+            ), children: [
                 GGMenuRow(id: "ghostMode.hideReadReceipts", section: section, order: 100, title: { GGStrings.GhostMode.Menu.hideReadReceipts }, subtitle: { GGStrings.GhostMode.Menu.hideReadReceiptsInfo }, kind: .toggle(.account(GGGhostSettings.hideReadReceipts)), searchKeywords: { [GGStrings.GhostMode.Menu.keywordRead] }),
                 GGMenuRow(id: "ghostMode.hideStoryViews", section: section, order: 200, title: { GGStrings.GhostMode.Menu.hideStoryViews }, subtitle: { GGStrings.GhostMode.Menu.hideStoryViewsInfo }, kind: .toggle(.account(GGGhostSettings.hideStoryViews)), searchKeywords: { [GGStrings.GhostMode.Menu.keywordStories] }),
                 GGMenuRow(id: "ghostMode.hideOnline", section: section, order: 300, title: { GGStrings.GhostMode.Menu.hideOnline }, subtitle: { GGStrings.GhostMode.Menu.hideOnlineInfo }, kind: .toggle(.account(GGGhostSettings.hideOnline)), searchKeywords: { [GGStrings.GhostMode.Menu.keywordOnline] }),

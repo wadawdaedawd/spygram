@@ -23,10 +23,29 @@ final class GGVoicePreviewPlayer: NSObject, AVAudioPlayerDelegate {
         let sampleRate: Double
     }
 
+    /// `AVSpeechSynthesizer.write` does not reliably report the end of synthesis: in practice the
+    /// last buffer arrives with a non-zero frame length and no empty callback follows. The stream
+    /// is therefore closed after a short pause in callbacks, and a synthesizer that produces
+    /// nothing at all falls back to the synthetic voice. All buffer state stays on one queue.
+    private final class SynthesisState {
+        let language: String
+        var samples: [Float] = []
+        var sampleRate: Double = 0.0
+        var bufferCount = 0
+        var finished = false
+
+        init(language: String) {
+            self.language = language
+        }
+    }
+
     private var cachedSample: Sample?
     private var synthesizer: AVSpeechSynthesizer?
+    private let synthesisQueue = DispatchQueue(label: "org.spygram.voice.preview.synthesis")
+    private var ownsAudioSession = false
+    /// Bumped on every play/stop; a completion from an earlier request is ignored.
+    private var sampleGeneration = 0
     private var player: AVAudioPlayer?
-    private var audioSessionDisposable: Disposable?
     private let isPlayingPromise = ValuePromise<Bool>(false, ignoreRepeated: true)
 
     var isPlaying: Signal<Bool, NoError> {
@@ -37,59 +56,69 @@ final class GGVoicePreviewPlayer: NSObject, AVAudioPlayerDelegate {
     /// switching on) and the equalizer if it is on. Otherwise the untouched sample, to compare.
     func play(context: AccountContext, processed: Bool) {
         self.stop()
+        self.isPlayingPromise.set(true)
         let language = GGLocalization.shared.languageCode
         self.loadSample(language: language, completion: { [weak self] sample in
-            guard let self, let sample else {
+            guard let self else {
+                return
+            }
+            guard let sample else {
+                self.stop()
                 return
             }
             var samples = sample.samples
             let sampleRate = sample.sampleRate
             if processed {
                 GGVoicePreviewPlayer.applyVoice(&samples, sampleRate: sampleRate)
-            }
-            GGVoicePreviewPlayer.appendMusicIfNeeded(&samples, sampleRate: sampleRate)
-            if processed, let gains = GGVoiceEqualizer.previewGains() {
-                gains.withUnsafeBufferPointer { gainsBuffer in
-                    samples.withUnsafeMutableBufferPointer { buffer in
-                        if let gainsBase = gainsBuffer.baseAddress, let base = buffer.baseAddress {
-                            GGAudioEqualizerProcessOffline(gainsBase, base, buffer.count, UInt32(sampleRate))
+                GGVoicePreviewPlayer.appendMusicIfNeeded(&samples, sampleRate: sampleRate)
+                if let gains = GGVoiceEqualizer.previewGains() {
+                    gains.withUnsafeBufferPointer { gainsBuffer in
+                        samples.withUnsafeMutableBufferPointer { buffer in
+                            if let gainsBase = gainsBuffer.baseAddress, let base = buffer.baseAddress {
+                                GGAudioEqualizerProcessOffline(gainsBase, base, buffer.count, UInt32(sampleRate))
+                            }
                         }
                     }
                 }
             }
             let data = GGVoicePreviewPlayer.wavData(samples, sampleRate: sampleRate)
-            self.startPlayback(context: context, data: data)
+            self.startPlayback(data: data)
         })
     }
 
     func stop() {
+        self.sampleGeneration += 1
+        self.synthesizer?.stopSpeaking(at: .immediate)
+        self.synthesizer = nil
         self.player?.stop()
         self.player = nil
-        self.audioSessionDisposable?.dispose()
-        self.audioSessionDisposable = nil
+        if self.ownsAudioSession {
+            self.ownsAudioSession = false
+            try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+        }
         self.isPlayingPromise.set(false)
     }
 
-    private func startPlayback(context: AccountContext, data: Data) {
+    private func startPlayback(data: Data) {
         guard let player = try? AVAudioPlayer(data: data) else {
+            self.stop()
             return
         }
         player.delegate = self
         self.player = player
-        self.isPlayingPromise.set(true)
-        self.audioSessionDisposable = context.sharedContext.mediaManager.audioSession.push(audioSessionType: .play(mixWithOthers: false), activate: { [weak self, weak player] _ in
-            Queue.mainQueue().async {
-                guard let self, let player, self.player === player else {
-                    return
-                }
-                player.play()
-            }
-        }, deactivate: { [weak self] _ in
-            Queue.mainQueue().async {
-                self?.stop()
-            }
-            return .complete()
-        })
+        let session = AVAudioSession.sharedInstance()
+        do {
+            try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+            try session.setActive(true)
+            self.ownsAudioSession = true
+        } catch {
+            try? session.setCategory(.playback)
+            try? session.setActive(true)
+        }
+        player.prepareToPlay()
+        if !player.play() {
+            self.stop()
+        }
     }
 
     func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
@@ -107,43 +136,76 @@ final class GGVoicePreviewPlayer: NSObject, AVAudioPlayerDelegate {
             completion(cachedSample)
             return
         }
+        self.sampleGeneration += 1
+        let generation = self.sampleGeneration
         let synthesizer = AVSpeechSynthesizer()
         self.synthesizer = synthesizer
         let utterance = AVSpeechUtterance(string: GGStrings.Voice.Preview.phrase)
         utterance.voice = AVSpeechSynthesisVoice(language: language)
-        var samples: [Float] = []
-        var sampleRate: Double = 0.0
-        var finished = false
-        synthesizer.write(utterance, toBufferCallback: { [weak self] buffer in
-            guard !finished else {
+        let state = SynthesisState(language: language)
+        let queue = self.synthesisQueue
+
+        // Called on `queue`. Closes the sample once and hands it to the main thread.
+        func finish() {
+            guard !state.finished else {
                 return
             }
-            guard let pcm = buffer as? AVAudioPCMBuffer, pcm.frameLength > 0 else {
-                finished = true
-                Queue.mainQueue().async {
-                    guard let self else {
-                        return
-                    }
-                    self.synthesizer = nil
-                    if samples.isEmpty || sampleRate <= 0.0 {
-                        completion(GGVoicePreviewPlayer.syntheticVoice(language: language))
-                        return
-                    }
-                    let sample = Sample(language: language, samples: samples, sampleRate: sampleRate)
-                    self.cachedSample = sample
-                    completion(sample)
+            state.finished = true
+            let samples = state.samples
+            let sampleRate = state.sampleRate
+            Queue.mainQueue().async { [weak self] in
+                guard let self, self.sampleGeneration == generation else {
+                    return
                 }
-                return
+                self.synthesizer = nil
+                let sample: Sample
+                if samples.isEmpty || sampleRate <= 0.0 {
+                    sample = GGVoicePreviewPlayer.syntheticVoice(language: language)
+                } else {
+                    sample = Sample(language: language, samples: samples, sampleRate: sampleRate)
+                }
+                self.cachedSample = sample
+                completion(sample)
             }
-            sampleRate = pcm.format.sampleRate
-            let frames = Int(pcm.frameLength)
-            if let floats = pcm.floatChannelData {
-                for i in 0 ..< frames {
-                    samples.append(floats[0][i])
+        }
+
+        queue.async {
+            // A synthesizer with no usable voice may never deliver a buffer.
+            queue.asyncAfter(deadline: .now() + 1.2) {
+                if state.bufferCount == 0 {
+                    finish()
                 }
-            } else if let ints = pcm.int16ChannelData {
-                for i in 0 ..< frames {
-                    samples.append(Float(ints[0][i]) / 32768.0)
+            }
+        }
+
+        synthesizer.write(utterance, toBufferCallback: { buffer in
+            queue.async {
+                guard !state.finished else {
+                    return
+                }
+                guard let pcm = buffer as? AVAudioPCMBuffer, pcm.frameLength > 0 else {
+                    finish()
+                    return
+                }
+                state.sampleRate = pcm.format.sampleRate
+                let frames = Int(pcm.frameLength)
+                if let floats = pcm.floatChannelData {
+                    state.samples.append(contentsOf: UnsafeBufferPointer(start: floats[0], count: frames))
+                } else if let ints = pcm.int16ChannelData {
+                    for i in 0 ..< frames {
+                        state.samples.append(Float(ints[0][i]) / 32768.0)
+                    }
+                } else {
+                    finish()
+                    return
+                }
+                state.bufferCount += 1
+                let bufferCount = state.bufferCount
+                // The stream's last buffer has no empty-buffer callback after it; close after a pause.
+                queue.asyncAfter(deadline: .now() + 0.3) {
+                    if state.bufferCount == bufferCount {
+                        finish()
+                    }
                 }
             }
         })

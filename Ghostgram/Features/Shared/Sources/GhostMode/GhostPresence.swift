@@ -158,10 +158,16 @@ public final class GGGhostPresence {
         if self.launchShortcutHold.with({ $0 }) {
             return false
         }
-        if GGGhostPolicy.isFunctionOn(.online, account: account) {
-            if let peerId = self.activeChat(account: account), !GGGhostPolicy.hides(.online, peerId: peerId, account: account) {
-                return upstream
+        if let peerId = self.activeChat(account: account) {
+            if GGGhostPolicy.hides(.online, peerId: peerId, account: account) {
+                if self.isWindowOpen(account: account) {
+                    return upstream
+                }
+                return false
             }
+            return GGGhostSettings.alwaysOnline.value(for: account) ? true : upstream
+        }
+        if GGGhostPolicy.isFunctionOn(.online, account: account) {
             if self.isWindowOpen(account: account) {
                 return upstream
             }

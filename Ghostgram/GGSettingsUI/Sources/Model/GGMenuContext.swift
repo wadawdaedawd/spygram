@@ -86,6 +86,11 @@ public struct GGMenuContext {
     public func presentToast(_ text: String) {
         self.handle.presentToast(text)
     }
+
+    /// Rebuilds the current screen, e.g. after a Keychain backup changed its saved date.
+    public func refresh() {
+        self.handle.refresh()
+    }
 }
 
 /// Owned by one screen; weakly references its controller. Also the single place that knows how to
@@ -93,9 +98,20 @@ public struct GGMenuContext {
 final class GGMenuScreenHandle {
     let context: AccountContext
     weak var controller: ViewController?
+    private let refreshPromise = ValuePromise<Int>(0, ignoreRepeated: true)
+    private var refreshValue = 0
 
     init(context: AccountContext) {
         self.context = context
+    }
+
+    var refreshSignal: Signal<Int, NoError> {
+        return self.refreshPromise.get()
+    }
+
+    func refresh() {
+        self.refreshValue += 1
+        self.refreshPromise.set(self.refreshValue)
     }
 
     var navigationController: NavigationController? {

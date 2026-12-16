@@ -2,6 +2,7 @@ import Foundation
 import UIKit
 import Display
 import AsyncDisplayKit
+import AppBundle
 import SwiftSignalKit
 import TelegramPresentationData
 import AccountContext
@@ -64,6 +65,7 @@ final class GGTopViewItem: ListViewItem, ItemListItem {
 private final class GGTopViewItemNode: ListViewItemNode {
     private let textNode: TextNode
     private let animationNode: DefaultAnimatedStickerNodeImpl
+    private let imageNode: ASImageNode
 
     private var item: GGTopViewItem?
     private var setupAnimationName: String?
@@ -75,10 +77,15 @@ private final class GGTopViewItemNode: ListViewItemNode {
 
         self.animationNode = DefaultAnimatedStickerNodeImpl()
 
+        self.imageNode = ASImageNode()
+        self.imageNode.isUserInteractionEnabled = false
+        self.imageNode.contentMode = .scaleAspectFit
+
         super.init(layerBacked: false)
 
         self.addSubnode(self.textNode)
         self.addSubnode(self.animationNode)
+        self.addSubnode(self.imageNode)
     }
 
     override func didLoad() {
@@ -101,7 +108,7 @@ private final class GGTopViewItemNode: ListViewItemNode {
             switch item.content {
             case .emoji:
                 iconBox = 0.0
-            case .animation:
+            case .animation, .image:
                 iconBox = 90.0
             }
 
@@ -127,7 +134,14 @@ private final class GGTopViewItemNode: ListViewItemNode {
                 switch item.content {
                 case .emoji:
                     strongSelf.animationNode.isHidden = true
+                    strongSelf.imageNode.isHidden = true
+                case let .image(name):
+                    strongSelf.animationNode.isHidden = true
+                    strongSelf.imageNode.isHidden = false
+                    strongSelf.imageNode.image = UIImage(bundleImageName: name)?.withRenderingMode(.alwaysOriginal)
+                    strongSelf.imageNode.frame = boxFrame
                 case let .animation(name):
+                    strongSelf.imageNode.isHidden = true
                     strongSelf.animationNode.isHidden = false
                     if strongSelf.setupAnimationName != name {
                         strongSelf.setupAnimationName = name

@@ -191,6 +191,7 @@ final class SharedApplicationContext {
     let notificationManager: SharedNotificationManager
     let wakeupManager: SharedWakeupManager
     let overlayMediaController: ViewController & OverlayMediaController
+    let localNotifications: GGSharedAccountLocalNotifications
     var minimizedContainer: [AccountRecordId: MinimizedContainer] = [:]
     
     init(sharedContext: SharedAccountContextImpl, notificationManager: SharedNotificationManager, wakeupManager: SharedWakeupManager) {
@@ -198,6 +199,7 @@ final class SharedApplicationContext {
         self.notificationManager = notificationManager
         self.wakeupManager = wakeupManager
         self.overlayMediaController = OverlayMediaControllerImpl()
+        self.localNotifications = GGSharedAccountLocalNotifications(sharedContext: sharedContext)
     }
 }
 
@@ -310,7 +312,9 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         let appGroupName = "group.\(baseAppBundleId)"
 
         let configuration = URLSessionConfiguration.background(withIdentifier: identifier)
-        configuration.sharedContainerIdentifier = appGroupName
+        if FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupName) != nil {
+            configuration.sharedContainerIdentifier = appGroupName
+        }
         configuration.isDiscretionary = false
         let session = URLSession(configuration: configuration, delegate: self, delegateQueue: .main)
         self.urlSessions.append(session)
@@ -566,7 +570,23 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         try! PasscodeEnvironment.shared.configure(PasscodeConfiguration(appGroupIdentifier: appGroupName, processRole: .mainApp, biometricKeychainService: walletBiometricKeychainService), privateAccessGroup: {
             BuildConfig.keychainAccessGroup(baseAppBundleId: baseAppBundleId)
         })
-        let maybeAppGroupUrl = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupName)
+#if DEBUG
+        var maybeAppGroupUrl = ProcessInfo.processInfo.environment["GG_FORCE_NO_APP_GROUP"] == "1" ? nil : FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupName)
+#else
+        var maybeAppGroupUrl = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupName)
+#endif
+        if maybeAppGroupUrl == nil, let supportUrl = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
+            // A re-signed build (for example one installed through ESign with a profile that has no App
+            // Group entitlement) gets no shared container. Keep the app usable by storing its data in
+            // the app's own sandbox instead of bailing out at launch with a black screen.
+            let fallbackUrl = supportUrl.appendingPathComponent("GhostgramAppGroup", isDirectory: true)
+            do {
+                try FileManager.default.createDirectory(at: fallbackUrl, withIntermediateDirectories: true, attributes: nil)
+                maybeAppGroupUrl = fallbackUrl
+            } catch {
+                maybeAppGroupUrl = nil
+            }
+        }
         
         let buildConfig = BuildConfig(baseAppBundleId: baseAppBundleId)
         self.buildConfig = buildConfig
@@ -999,8 +1019,18 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             self.window?.rootViewController?.dismiss(animated: true, completion: nil)
         }, getAvailableAlternateIcons: {
             if #available(iOS 10.3, *) {
-                // GHOST: client branding — only Ghostgram's ghost; Telegram's icons and the duck are not shipped (owner, 2026-10-27, 2026-10-28)
-                let icons = [PresentationAppIcon(name: "Ghost", imageName: "GhostgramIcon@3x", isDefault: true)]
+                // GHOST: Spygram's two icon collections (winter and regular), 12 icons each
+                let collections: [(prefix: String, suffixes: [String])] = [
+                    ("SpyWinter", ["Default", "Ocean", "Sunset", "DefaultX", "Classic", "ClassicX", "Filled", "FilledX", "Premium", "Turbo", "Black", "Snow"]),
+                    ("SpyRegular", ["Default", "Ocean", "Sunset", "DefaultX", "Classic", "ClassicX", "Filled", "FilledX", "Premium", "Turbo", "Black", "Neon"])
+                ]
+                var icons: [PresentationAppIcon] = []
+                for collection in collections {
+                    for suffix in collection.suffixes {
+                        let name = collection.prefix + suffix
+                        icons.append(PresentationAppIcon(name: name, imageName: name + "Icon@3x", isDefault: name == "SpyWinterDefault"))
+                    }
+                }
                 return icons
             } else {
                 return []
@@ -2282,12 +2312,6 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
     }
     
     func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable : Any], fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
-        let _ = (self.sharedContextPromise.get()
-        |> take(1)
-        |> deliverOnMainQueue).start(next: { sharedApplicationContext in
-            sharedApplicationContext.wakeupManager.allowBackgroundTimeExtension(timeout: 2.0)
-        })
-        
         var redactedPayload = userInfo
         if var aps = redactedPayload["aps"] as? [AnyHashable: Any] {
             if Logger.shared.redactSensitiveData {
@@ -2336,14 +2360,25 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             completionHandler(.noData)
             return
         }
-        
-        let _ = (self.sharedContextPromise.get()
-        |> take(1)
-        |> deliverOnMainQueue).start(next: { sharedApplicationContext in
-            sharedApplicationContext.wakeupManager.replaceCurrentExtensionWithExternalTime(completion: {
-                completionHandler(.newData)
-            }, timeout: 29.0)
-            sharedApplicationContext.notificationManager.addNotification(userInfo)
+
+        UNUserNotificationCenter.current().getNotificationSettings(completionHandler: { settings in
+            let isDenied = settings.authorizationStatus == .denied
+            DispatchQueue.main.async {
+                if isDenied {
+                    completionHandler(.noData)
+                    return
+                }
+
+                let _ = (self.sharedContextPromise.get()
+                |> take(1)
+                |> deliverOnMainQueue).start(next: { sharedApplicationContext in
+                    sharedApplicationContext.wakeupManager.allowBackgroundTimeExtension(timeout: 2.0)
+                    sharedApplicationContext.wakeupManager.replaceCurrentExtensionWithExternalTime(completion: {
+                        completionHandler(.newData)
+                    }, timeout: 29.0)
+                    sharedApplicationContext.notificationManager.addNotification(userInfo)
+                })
+            }
         })
     }
 
@@ -3472,6 +3507,11 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         if notification.request.content.userInfo[CallUnlockVideoNotificationState.userInfoKey] != nil {
             completionHandler([])
+            return
+        }
+        
+        if notification.request.content.userInfo[GGLocalNotifications.markerKey] != nil {
+            completionHandler([.banner, .list, .sound])
             return
         }
         

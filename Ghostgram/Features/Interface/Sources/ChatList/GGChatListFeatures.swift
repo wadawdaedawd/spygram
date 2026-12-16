@@ -100,6 +100,7 @@ enum GGChatListFeature {
         })
 
         GGHiddenTabBarSettingsButton.register()
+        GGGhostHeaderButton.register()
     }
 
     /// A numeric query also finds peers this device already knows by their public id:

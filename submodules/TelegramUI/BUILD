@@ -265,6 +265,7 @@ swift_library(
         "//submodules/NotificationsPresentationData:NotificationsPresentationData",
         "//submodules/UrlWhitelist:UrlWhitelist",
         "//submodules/TelegramIntents:TelegramIntents",
+        "//submodules/AvatarPlaceholderColors:AvatarPlaceholderColors",
         "//submodules/LocationResources:LocationResources",
         "//submodules/ItemListVenueItem:ItemListVenueItem",
         "//submodules/SemanticStatusNode:SemanticStatusNode",

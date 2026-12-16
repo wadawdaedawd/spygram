@@ -67,7 +67,7 @@ public final class GGNetwork {
 
     /// The default signature header of `GGNetworkRequest`.
     public static let signatureHeader = "X-GG-Signature"
-    static let userAgent = "Ghostgram"
+    static let userAgent = "Spygram"
     static let timeout: Double = 30.0
 
     private let lock = GGUnfairLock()

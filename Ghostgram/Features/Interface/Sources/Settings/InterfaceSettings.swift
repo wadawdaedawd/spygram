@@ -1,5 +1,6 @@
 import Foundation
 import GGCore
+import GGFeaturesShared
 
 // Every setting of the Interface zone (chat list, folders, tab bar, input panel, icons, the
 // Settings tab), declared once. Defaults live here and nowhere else; user toggles are off.
@@ -173,10 +174,19 @@ enum InterfaceSettings {
 
     // MARK: Quick buttons in a chat (bind_buttons)
 
-    static let bindButtons = GGSetting<Bool>("interface.bindButtons.enabled", default: false)
-    /// Action ids switched off by the user (all registered actions show by default once the
-    /// master switch is on — the master is the feature toggle and is off by default).
-    static let bindButtonsHidden = GGSetting<[String]>("interface.bindButtons.hidden", default: [])
+    /// On by default: the ghost-mode switch is the one button shown out of the box, and the
+    /// rest stay hidden until the user turns them on in «Кнопки».
+    static let bindButtons = GGSetting<Bool>("interface.bindButtons.enabled", default: true)
+    /// Action ids switched off by the user. Only the ghost-mode switch is on by default
+    /// (the other registered actions are listed here); the «Кнопки» screen changes this.
+    static let bindButtonsHidden = GGSetting<[String]>("interface.bindButtons.hidden", default: [
+        GGQuickActionIds.deletedMessages,
+        GGQuickActionIds.editedMessages,
+        GGQuickActionIds.sendDelay,
+        GGQuickActionIds.scrollToTop,
+        GGQuickActionIds.translateBeforeSend,
+        GGQuickActionIds.screenshotPrivacy
+    ])
     /// Where each button stands: action id → [x, y], its centre in the chat's free area, 0…1
     /// (`GGQuickButtonsLayout`). A button without an entry stands in the column on the right.
     /// Written by «Расположение и размер» (`GGQuickButtonsEditorController`).

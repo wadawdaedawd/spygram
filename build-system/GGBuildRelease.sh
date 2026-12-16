@@ -1,13 +1,13 @@
 #!/bin/bash
-# Build a distribution-signed Ghostgram IPA for TestFlight (release_arm64).
+# Build a distribution-signed Spygram IPA for TestFlight (release_arm64).
 #
 #   build-system/GGBuildRelease.sh <buildNumber> [extra Make.py args...]
 #
 # Config:  build-system/ghostgram-configuration.json (gitignored keys, see GGBuild.sh).
 # Signing: build-system/ghostgram-codesigning/{certs,profiles} — App Store distribution
 #          certificate (.p12, empty password, as Make.py imports it) and profiles for
-#          org.ghostgram.app and its extensions. Gitignored; never commit it.
-# Output:  build-output/ipa/Ghostgram.ipa
+#          org.spygram.app and its extensions. Gitignored; never commit it.
+# Output:  build-output/ipa/Spygram.ipa
 #
 # The build number must be higher than any build already uploaded for this version.
 
@@ -36,6 +36,9 @@ build-system/GGXcodeConfig.sh || exit 1
 GG_PATCHES_ONLY=1 build-system/GGBuild.sh || exit 1
 
 mkdir -p "$OUTPUT_DIR"
+# Keep the local Bazel disk cache bounded (~25 GiB). It only holds reusable action results;
+# pruning its oldest files never touches the output base or the incremental build state.
+python3 build-system/GGTrimBazelCache.py --max-gb 25 || true
 python3 build-system/Make/Make.py --overrideXcodeVersion \
     --cacheDir ~/telegram-bazel-cache \
     build \
@@ -46,10 +49,11 @@ python3 build-system/Make/Make.py --overrideXcodeVersion \
     "$@" 2>&1 | tee "$LOG"
 
 status=${PIPESTATUS[0]}
+python3 build-system/GGTrimBazelCache.py --max-gb 25 || true
 echo
 if [ "$status" = "0" ] && [ -f "$OUTPUT_DIR/Telegram.ipa" ]; then
-    mv -f "$OUTPUT_DIR/Telegram.ipa" "$OUTPUT_DIR/Ghostgram.ipa"
-    echo "BUILD OK: $OUTPUT_DIR/Ghostgram.ipa"
+    mv -f "$OUTPUT_DIR/Telegram.ipa" "$OUTPUT_DIR/Spygram.ipa"
+    echo "BUILD OK: $OUTPUT_DIR/Spygram.ipa"
 else
     echo "BUILD FAILED (exit $status) — errors:"
     grep -E "^ERROR:|error: " "$LOG" | head -20

@@ -52,20 +52,25 @@ enum GGGhostTraces {
         }, order: 100)
     }
 
-    private static func confirmCall(_ request: GGOutgoingCallRequest, proceed: @escaping () -> Void) {
+    @discardableResult
+    private static func confirmCall(_ request: GGOutgoingCallRequest, proceed: @escaping () -> Void) -> Bool {
         let context = request.context
-        let _ = (context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: request.peerId))
-        |> deliverOnMainQueue).start(next: { peer in
-            let presentationData = context.sharedContext.currentPresentationData.with { $0 }
-            let name = peer?.compactDisplayTitle ?? ""
-            let text = request.isVideo ? GGStrings.GhostMode.Call.confirmVideo(name: name) : GGStrings.GhostMode.Call.confirmAudio(name: name)
-            context.sharedContext.mainWindow?.present(textAlertController(context: context, title: nil, text: text, actions: [
-                TextAlertAction(type: .genericAction, title: presentationData.strings.Common_Cancel, action: {}),
-                TextAlertAction(type: .defaultAction, title: GGStrings.GhostMode.Call.call, action: {
-                    proceed()
-                })
-            ]), on: .root)
-        })
+        // Asked at once, synchronously, with no peer lookup in between: the lookup is asynchronous,
+        // and a call that waits for it never reaches the call manager (the alert swallowed outgoing
+        // calls, 2026-12-16). The dialog therefore names no peer: "Позвонить" / "Call".
+        guard let window = context.sharedContext.mainWindow else {
+            // Never swallow a call just because there is no window to ask in.
+            proceed()
+            return true
+        }
+        let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+        window.present(textAlertController(context: context, title: nil, text: GGStrings.GhostMode.Call.call, actions: [
+            TextAlertAction(type: .genericAction, title: presentationData.strings.Common_Cancel, action: {}),
+            TextAlertAction(type: .defaultAction, title: GGStrings.GhostMode.Call.call, action: {
+                proceed()
+            })
+        ]), on: .root)
+        return true
     }
 
     private static func warnBeforeStories(_ request: GGStoryOpenRequest, completion: @escaping (Bool) -> Void) {

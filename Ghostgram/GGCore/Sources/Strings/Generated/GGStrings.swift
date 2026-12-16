@@ -235,12 +235,12 @@ public enum GGStrings {
                 return GGLocalization.shared.format("antiDelete.history.importDone", [("added", added), ("skipped", skipped)])
             }
 
-            /// This is not a Ghostgram history file, or it is damaged.
+            /// This is not a Spygram history file, or it is damaged.
             public static var importInvalid: Swift.String {
                 return GGLocalization.shared.string("antiDelete.history.importInvalid")
             }
 
-            /// The file was made by a newer Ghostgram (format {version}). Update the app.
+            /// The file was made by a newer Spygram (format {version}). Update the app.
             public static func importNewer(version: Swift.String) -> Swift.String {
                 return GGLocalization.shared.format("antiDelete.history.importNewer", [("version", version)])
             }
@@ -998,7 +998,7 @@ public enum GGStrings {
                 return GGLocalization.shared.string("appearance.font.familiesHeader")
             }
 
-            /// The font of the whole app. Applies after Ghostgram restarts.
+            /// The font of the whole app. Applies after Spygram restarts.
             public static var info: Swift.String {
                 return GGLocalization.shared.string("appearance.font.info")
             }
@@ -4483,7 +4483,7 @@ public enum GGStrings {
                     return GGLocalization.shared.string("cameraMasks.studio.error.notFound")
                 }
 
-                /// This is not a Ghostgram mask file
+                /// This is not a Spygram mask file
                 public static var package: Swift.String {
                     return GGLocalization.shared.string("cameraMasks.studio.error.package")
                 }
@@ -4868,7 +4868,7 @@ public enum GGStrings {
         }
 
         public enum Output {
-            /// Data exported from Telegram with Ghostgram.
+            /// Data exported from Telegram with Spygram.
             public static var about: Swift.String {
                 return GGLocalization.shared.string("chatExport.output.about")
             }
@@ -5553,18 +5553,18 @@ public enum GGStrings {
             return GGLocalization.shared.string("core.requiresRestart")
         }
 
-        /// The change applies after Ghostgram restarts.
+        /// The change applies after Spygram restarts.
         public static var requiresRestartFooter: Swift.String {
             return GGLocalization.shared.string("core.requiresRestartFooter")
         }
 
         public enum Import {
-            /// This is not a Ghostgram settings file, or the file is damaged.
+            /// This is not a Spygram settings file, or the file is damaged.
             public static var invalidFormat: Swift.String {
                 return GGLocalization.shared.string("core.import.invalidFormat")
             }
 
-            /// This file was made by a newer version of Ghostgram (format {version}). Update the app to import it.
+            /// This file was made by a newer version of Spygram (format {version}). Update the app to import it.
             public static func unsupportedVersion(version: Swift.String) -> Swift.String {
                 return GGLocalization.shared.format("core.import.unsupportedVersion", [("version", version)])
             }
@@ -6125,7 +6125,7 @@ public enum GGStrings {
         }
 
         public enum Premium {
-            /// Telegram Premium is set up in the official Telegram app. Once you have it, all its features also work in Ghostgram.
+            /// Telegram Premium is set up in the official Telegram app. Once you have it, all its features also work in Spygram.
             public static var alertText: Swift.String {
                 return GGLocalization.shared.string("extras.premium.alertText")
             }
@@ -7004,12 +7004,12 @@ public enum GGStrings {
         }
 
         public enum LastSeen {
-            /// Telegram didn't answer. As Ghostgram saw it: {status}
+            /// Telegram didn't answer. As Spygram saw it: {status}
             public static func fallback(status: Swift.String) -> Swift.String {
                 return GGLocalization.shared.format("ghostMode.lastSeen.fallback", [("status", status)])
             }
 
-            /// Ghostgram is showing you online right now
+            /// Spygram is showing you online right now
             public static var onlineNow: Swift.String {
                 return GGLocalization.shared.string("ghostMode.lastSeen.onlineNow")
             }
@@ -7024,7 +7024,7 @@ public enum GGStrings {
                 return GGLocalization.shared.format("ghostMode.lastSeen.server", [("status", status)])
             }
 
-            /// Telegram didn't answer, and Ghostgram hasn't shown you online since it was opened.
+            /// Telegram didn't answer, and Spygram hasn't shown you online since it was opened.
             public static var unknown: Swift.String {
                 return GGLocalization.shared.string("ghostMode.lastSeen.unknown")
             }
@@ -7064,6 +7064,21 @@ public enum GGStrings {
             /// This account stays online while the app runs, even in the background. If ghost mode hides "online", ghost mode wins.
             public static var alwaysOnlineInfo: Swift.String {
                 return GGLocalization.shared.string("ghostMode.menu.alwaysOnlineInfo")
+            }
+
+            /// Configure
+            public static var configure: Swift.String {
+                return GGLocalization.shared.string("ghostMode.menu.configure")
+            }
+
+            /// Disable
+            public static var disable: Swift.String {
+                return GGLocalization.shared.string("ghostMode.menu.disable")
+            }
+
+            /// Enable
+            public static var enable: Swift.String {
+                return GGLocalization.shared.string("ghostMode.menu.enable")
             }
 
             /// Ghost Mode
@@ -7327,6 +7342,28 @@ public enum GGStrings {
             }
         }
 
+        public enum Toast {
+            /// Ghost mode is off in this chat
+            public static var chatDisabled: Swift.String {
+                return GGLocalization.shared.string("ghostMode.toast.chatDisabled")
+            }
+
+            /// Ghost mode is on in this chat
+            public static var chatEnabled: Swift.String {
+                return GGLocalization.shared.string("ghostMode.toast.chatEnabled")
+            }
+
+            /// Ghost mode off
+            public static var disabled: Swift.String {
+                return GGLocalization.shared.string("ghostMode.toast.disabled")
+            }
+
+            /// Ghost mode on
+            public static var enabled: Swift.String {
+                return GGLocalization.shared.string("ghostMode.toast.enabled")
+            }
+        }
+
         public enum Traces {
             /// Confirm Calls
             public static var confirmCalls: Swift.String {
@@ -7361,6 +7398,83 @@ public enum GGStrings {
     }
 
     public enum Interface {
+        public enum AppIcon {
+            /// Black
+            public static var labelBlack: Swift.String {
+                return GGLocalization.shared.string("interface.appIcon.labelBlack")
+            }
+
+            /// Classic
+            public static var labelClassic: Swift.String {
+                return GGLocalization.shared.string("interface.appIcon.labelClassic")
+            }
+
+            /// Classic X
+            public static var labelClassicX: Swift.String {
+                return GGLocalization.shared.string("interface.appIcon.labelClassicX")
+            }
+
+            /// Default
+            public static var labelDefault: Swift.String {
+                return GGLocalization.shared.string("interface.appIcon.labelDefault")
+            }
+
+            /// Default X
+            public static var labelDefaultX: Swift.String {
+                return GGLocalization.shared.string("interface.appIcon.labelDefaultX")
+            }
+
+            /// Filled
+            public static var labelFilled: Swift.String {
+                return GGLocalization.shared.string("interface.appIcon.labelFilled")
+            }
+
+            /// Filled X
+            public static var labelFilledX: Swift.String {
+                return GGLocalization.shared.string("interface.appIcon.labelFilledX")
+            }
+
+            /// Neon
+            public static var labelNeon: Swift.String {
+                return GGLocalization.shared.string("interface.appIcon.labelNeon")
+            }
+
+            /// Ocean
+            public static var labelOcean: Swift.String {
+                return GGLocalization.shared.string("interface.appIcon.labelOcean")
+            }
+
+            /// Premium
+            public static var labelPremium: Swift.String {
+                return GGLocalization.shared.string("interface.appIcon.labelPremium")
+            }
+
+            /// Winter
+            public static var labelSnow: Swift.String {
+                return GGLocalization.shared.string("interface.appIcon.labelSnow")
+            }
+
+            /// Sunset
+            public static var labelSunset: Swift.String {
+                return GGLocalization.shared.string("interface.appIcon.labelSunset")
+            }
+
+            /// Turbo
+            public static var labelTurbo: Swift.String {
+                return GGLocalization.shared.string("interface.appIcon.labelTurbo")
+            }
+
+            /// Regular Collection
+            public static var regularCollection: Swift.String {
+                return GGLocalization.shared.string("interface.appIcon.regularCollection")
+            }
+
+            /// Winter Collection
+            public static var winterCollection: Swift.String {
+                return GGLocalization.shared.string("interface.appIcon.winterCollection")
+            }
+        }
+
         public enum Badge {
             /// + Picture
             public static var addPicture: Swift.String {
@@ -7397,7 +7511,7 @@ public enum GGStrings {
                 return GGLocalization.shared.string("interface.badge.backgroundSolid")
             }
 
-            /// Ghostgram
+            /// Spygram
             public static var bundledName: Swift.String {
                 return GGLocalization.shared.string("interface.badge.bundledName")
             }
@@ -8261,11 +8375,6 @@ public enum GGStrings {
                 return GGLocalization.shared.string("interface.menu.formattingToolbarInfo")
             }
 
-            /// Ghostgram
-            public static var ghostIconName: Swift.String {
-                return GGLocalization.shared.string("interface.menu.ghostIconName")
-            }
-
             /// {count} hidden
             public static func hiddenCount(count: Swift.Int) -> Swift.String {
                 return GGLocalization.shared.plural("interface.menu.hiddenCount", count: count, [])
@@ -8922,13 +9031,13 @@ public enum GGStrings {
     }
 
     public enum Menu {
-        /// Ghostgram
+        /// Spygram
         public static var title: Swift.String {
             return GGLocalization.shared.string("menu.title")
         }
 
         public enum About {
-            /// Ghostgram is based on Telegram for iOS and is distributed under the GNU GPL version 2.
+            /// Spygram is based on Telegram for iOS and is distributed under the GNU GPL version 2.
             public static var licenseFooter: Swift.String {
                 return GGLocalization.shared.string("menu.about.licenseFooter")
             }
@@ -8943,7 +9052,7 @@ public enum GGStrings {
                 return GGLocalization.shared.string("menu.about.privacyPolicy")
             }
 
-            /// Ghostgram Source Code
+            /// Spygram Source Code
             public static var sourceCode: Swift.String {
                 return GGLocalization.shared.string("menu.about.sourceCode")
             }
@@ -8958,7 +9067,7 @@ public enum GGStrings {
                 return GGLocalization.shared.string("menu.about.thirdPartyFooter")
             }
 
-            /// Libraries inside Ghostgram and their licenses
+            /// Libraries inside Spygram and their licenses
             public static var thirdPartyInfo: Swift.String {
                 return GGLocalization.shared.string("menu.about.thirdPartyInfo")
             }
@@ -9010,7 +9119,7 @@ public enum GGStrings {
                 return GGLocalization.shared.string("menu.category.more")
             }
 
-            /// Decorations and Ghostgram settings
+            /// Decorations and Spygram settings
             public static var moreInfo: Swift.String {
                 return GGLocalization.shared.string("menu.category.moreInfo")
             }
@@ -9368,7 +9477,7 @@ public enum GGStrings {
                 return GGLocalization.shared.string("menu.root.chat")
             }
 
-            /// Ghostgram {version}
+            /// Spygram {version}
             public static func footer(version: Swift.String) -> Swift.String {
                 return GGLocalization.shared.format("menu.root.footer", [("version", version)])
             }
@@ -9438,7 +9547,7 @@ public enum GGStrings {
                 return GGLocalization.shared.string("menu.settings.exportFailed")
             }
 
-            /// Save all Ghostgram settings to a file
+            /// Save all Spygram settings to a file
             public static var exportInfo: Swift.String {
                 return GGLocalization.shared.string("menu.settings.exportInfo")
             }
@@ -9498,12 +9607,77 @@ public enum GGStrings {
                 return GGLocalization.shared.plural("menu.settings.importUnmatchedAccounts", count: count, [])
             }
 
-            /// Ghostgram Language
+            /// The current Spygram settings will replace the copy stored in the Keychain.
+            public static var keychainExportConfirmText: Swift.String {
+                return GGLocalization.shared.string("menu.settings.keychainExportConfirmText")
+            }
+
+            /// Save to Keychain?
+            public static var keychainExportConfirmTitle: Swift.String {
+                return GGLocalization.shared.string("menu.settings.keychainExportConfirmTitle")
+            }
+
+            /// Settings saved in the Keychain
+            public static var keychainExportDone: Swift.String {
+                return GGLocalization.shared.string("menu.settings.keychainExportDone")
+            }
+
+            /// Could not save the settings to the Keychain
+            public static var keychainExportFailed: Swift.String {
+                return GGLocalization.shared.string("menu.settings.keychainExportFailed")
+            }
+
+            /// Keep a backup of Spygram settings in the Keychain
+            public static var keychainExportInfo: Swift.String {
+                return GGLocalization.shared.string("menu.settings.keychainExportInfo")
+            }
+
+            /// Export to Keychain
+            public static var keychainExportSettings: Swift.String {
+                return GGLocalization.shared.string("menu.settings.keychainExportSettings")
+            }
+
+            /// No backup in the Keychain yet
+            public static var keychainFooterEmpty: Swift.String {
+                return GGLocalization.shared.string("menu.settings.keychainFooterEmpty")
+            }
+
+            /// Keychain backup: {date}
+            public static func keychainFooterSaved(date: Swift.String) -> Swift.String {
+                return GGLocalization.shared.format("menu.settings.keychainFooterSaved", [("date", date)])
+            }
+
+            /// Load the settings copy from the Keychain? You will see the changes before applying them.
+            public static var keychainImportConfirmText: Swift.String {
+                return GGLocalization.shared.string("menu.settings.keychainImportConfirmText")
+            }
+
+            /// Import from Keychain?
+            public static var keychainImportConfirmTitle: Swift.String {
+                return GGLocalization.shared.string("menu.settings.keychainImportConfirmTitle")
+            }
+
+            /// Restore the settings saved in the Keychain
+            public static var keychainImportInfo: Swift.String {
+                return GGLocalization.shared.string("menu.settings.keychainImportInfo")
+            }
+
+            /// No settings backup in the Keychain
+            public static var keychainImportMissing: Swift.String {
+                return GGLocalization.shared.string("menu.settings.keychainImportMissing")
+            }
+
+            /// Import from Keychain
+            public static var keychainImportSettings: Swift.String {
+                return GGLocalization.shared.string("menu.settings.keychainImportSettings")
+            }
+
+            /// Spygram Language
             public static var language: Swift.String {
                 return GGLocalization.shared.string("menu.settings.language")
             }
 
-            /// By default, Ghostgram's texts follow Telegram's language.
+            /// By default, Spygram's texts follow Telegram's language.
             public static var languageFooter: Swift.String {
                 return GGLocalization.shared.string("menu.settings.languageFooter")
             }
@@ -9533,7 +9707,7 @@ public enum GGStrings {
                 return GGLocalization.shared.string("menu.settings.resetText")
             }
 
-            /// Reset all Ghostgram settings?
+            /// Reset all Spygram settings?
             public static var resetTitle: Swift.String {
                 return GGLocalization.shared.string("menu.settings.resetTitle")
             }
@@ -9747,7 +9921,7 @@ public enum GGStrings {
                     return GGLocalization.shared.string("menu.tab.more.fakeGiftsInfo")
                 }
 
-                /// Ghostgram Settings
+                /// Spygram Settings
                 public static var ghostgramSettings: Swift.String {
                     return GGLocalization.shared.string("menu.tab.more.ghostgramSettings")
                 }
@@ -9878,7 +10052,7 @@ public enum GGStrings {
                 return GGLocalization.shared.string("messageMenu.menu.custom")
             }
 
-            /// Ghostgram's items, hidden items and your own order
+            /// Spygram's items, hidden items and your own order
             public static var customInfo: Swift.String {
                 return GGLocalization.shared.string("messageMenu.menu.customInfo")
             }
@@ -10094,7 +10268,7 @@ public enum GGStrings {
                 return GGLocalization.shared.string("nickBadge.screen.getHeader")
             }
 
-            /// Your badge is shown next to your name to everyone who uses Ghostgram with badges turned on. It goes to the Telegram account that paid for it in @{bot}. One p...
+            /// Your badge is shown next to your name to everyone who uses Spygram with badges turned on. It goes to the Telegram account that paid for it in @{bot}. One pay...
             public static func info(bot: Swift.String) -> Swift.String {
                 return GGLocalization.shared.format("nickBadge.screen.info", [("bot", bot)])
             }
@@ -10422,7 +10596,7 @@ public enum GGStrings {
                 return GGLocalization.shared.string("security.accountSettings.copyPickerTitle")
             }
 
-            /// Ghost mode with its exceptions, delayed sending, protected chats, the secret folder and other chat lists are kept per account. Every other Ghostgram setting ...
+            /// Ghost mode with its exceptions, delayed sending, protected chats, the secret folder and other chat lists are kept per account. Every other Spygram setting is...
             public static var footer: Swift.String {
                 return GGLocalization.shared.string("security.accountSettings.footer")
             }
@@ -12349,7 +12523,7 @@ public enum GGStrings {
                 return GGLocalization.shared.string("voice.transcription.keyword")
             }
 
-            /// Allow Ghostgram to use Speech Recognition in iOS Settings to transcribe voice messages.
+            /// Allow Spygram to use Speech Recognition in iOS Settings to transcribe voice messages.
             public static var notAuthorized: Swift.String {
                 return GGLocalization.shared.string("voice.transcription.notAuthorized")
             }

@@ -590,7 +590,7 @@ official_communication_notifications_fragment = """
 <key>com.apple.developer.usernotifications.communication</key>
 <true/>
 """
-communication_notifications_fragment = official_communication_notifications_fragment if (telegram_bundle_id in official_bundle_ids or telegram_bundle_id == "org.ghostgram.app") else "" # GHOST: Ghostgram's profiles carry the entitlement
+communication_notifications_fragment = official_communication_notifications_fragment if (telegram_bundle_id in official_bundle_ids or telegram_bundle_id in ["org.ghostgram.app", "org.spygram.app"]) else "" # GHOST: custom profiles carry the entitlement
 
 official_notification_filtering_fragment = """
 <key>com.apple.developer.usernotifications.filtering</key>
@@ -669,7 +669,7 @@ plist_fragment(
     template =
     """
     <key>CFBundleDisplayName</key>
-    <string>Ghostgram</string> <!-- GHOST: app name -->
+    <string>Spygram</string> <!-- GHOST: app name -->
     """
 )
 
@@ -1136,7 +1136,7 @@ plist_fragment(
     <key>CFBundleIdentifier</key>
     <string>{telegram_bundle_id}.Share</string>
     <key>CFBundleName</key>
-    <string>Ghostgram</string> <!-- GHOST: app name -->
+    <string>Spygram</string> <!-- GHOST: app name -->
     <key>CFBundlePackageType</key>
     <string>XPC!</string>
     <key>NSExtension</key>
@@ -1241,7 +1241,7 @@ plist_fragment(
     <key>CFBundleIdentifier</key>
     <string>{telegram_bundle_id}.NotificationContent</string>
     <key>CFBundleName</key>
-    <string>Ghostgram</string> <!-- GHOST: app name -->
+    <string>Spygram</string> <!-- GHOST: app name -->
     <key>CFBundlePackageType</key>
     <string>XPC!</string>
     <key>NSExtension</key>
@@ -1349,7 +1349,7 @@ plist_fragment(
     <key>CFBundleIdentifier</key>
     <string>{telegram_bundle_id}.Widget</string>
     <key>CFBundleName</key>
-    <string>Ghostgram</string> <!-- GHOST: app name -->
+    <string>Spygram</string> <!-- GHOST: app name -->
     <key>CFBundlePackageType</key>
     <string>XPC!</string>
     <key>NSExtension</key>
@@ -1500,7 +1500,7 @@ plist_fragment(
     <key>CFBundleIdentifier</key>
     <string>{telegram_bundle_id}.SiriIntents</string>
     <key>CFBundleName</key>
-    <string>Ghostgram</string> <!-- GHOST: app name -->
+    <string>Spygram</string> <!-- GHOST: app name -->
     <key>CFBundlePackageType</key>
     <string>XPC!</string>
     <key>NSExtension</key>
@@ -1672,7 +1672,7 @@ plist_fragment(
     <key>CFBundleIdentifier</key>
     <string>{telegram_bundle_id}.BroadcastUpload</string>
     <key>CFBundleName</key>
-    <string>Ghostgram</string> <!-- GHOST: app name -->
+    <string>Spygram</string> <!-- GHOST: app name -->
     <key>CFBundlePackageType</key>
     <string>XPC!</string>
     <key>NSExtension</key>
@@ -1766,7 +1766,7 @@ plist_fragment(
     <key>CFBundleIdentifier</key>
     <string>{telegram_bundle_id}.NotificationService</string>
     <key>CFBundleName</key>
-    <string>Ghostgram</string> <!-- GHOST: app name -->
+    <string>Spygram</string> <!-- GHOST: app name -->
     <key>CFBundlePackageType</key>
     <string>XPC!</string>
     <key>NSExtension</key>
@@ -1836,11 +1836,11 @@ plist_fragment(
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
     <key>CFBundleDisplayName</key>
-    <string>Ghostgram</string> <!-- GHOST: app name -->
+    <string>Spygram</string> <!-- GHOST: app name -->
     <key>CFBundleIdentifier</key>
     <string>{telegram_bundle_id}</string>
     <key>CFBundleName</key>
-    <string>Ghostgram</string> <!-- GHOST: app name -->
+    <string>Spygram</string> <!-- GHOST: app name -->
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleSignature</key>
@@ -2021,7 +2021,7 @@ plist_fragment(
                 <string>public.data</string>
             </array>
             <key>UTTypeDescription</key>
-            <string>Ghostgram Mask</string>
+            <string>Spygram Mask</string>
             <key>UTTypeIdentifier</key>
             <string>org.ghostgram.mask</string>
             <key>UTTypeTagSpecification</key>
@@ -2040,7 +2040,7 @@ plist_fragment(
                 <string>public.data</string>
             </array>
             <key>UTTypeDescription</key>
-            <string>Ghostgram Badge</string>
+            <string>Spygram Badge</string>
             <key>UTTypeIdentifier</key>
             <string>org.ghostgram.badge</string>
             <key>UTTypeTagSpecification</key>
@@ -2110,7 +2110,7 @@ widget_runtime_extension(
 
 ios_application(
     name = "Telegram",
-    bundle_name = "Ghostgram", # GHOST: Ghostgram.app with the Ghostgram executable, as in the old client
+    bundle_name = "Spygram", # GHOST: Ghostgram.app with the Ghostgram executable, as in the old client
     bundle_id = "{telegram_bundle_id}".format(
         telegram_bundle_id = telegram_bundle_id,
     ),
@@ -2129,10 +2129,9 @@ ios_application(
         ":UrlTypesInfoPlist",
     ],
     app_icons = [":GhostgramPrimaryAppIcon"], # GHOST: the ghost is the primary icon
-    # GHOST: client branding — Telegram's own icons are not shipped (owner, 2026-10-27), only Ghostgram's
+    # GHOST: client branding — Telegram's own icons are not shipped; Spygram's two 12-icon collections are
     alternate_icons = [
-        # GHOST: Ghostgram's app icon (Ghost — W2-5; the duck removed by the owner, 2026-10-28); the identifier is the `.alticon` folder name
-        "//Ghostgram/Features/Interface:GhostAppIcon",
+        "//Ghostgram/Features/Interface:SpyAppIcons",
     ],
     resources = [
         ":LaunchScreen",

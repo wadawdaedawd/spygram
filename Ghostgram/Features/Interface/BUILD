@@ -56,8 +56,8 @@ filegroup(
 # Telegram/BUILD's alternate icons by request R6. Plain files at the bundle root, as Telegram's own
 # `*.alticon` folders.
 filegroup(
-    name = "GhostAppIcon",
-    srcs = glob(["Assets/AppIcons/Ghost.alticon/*.png"]),
+    name = "SpyAppIcons",
+    srcs = glob(["Assets/AppIcons/Spy*.alticon/*.png"]),
     visibility = ["//visibility:public"],
 )
 

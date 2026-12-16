@@ -7,7 +7,7 @@
 # team_id; the committed template is ghostgram-configuration.example.json).
 # Signing: the simulator ignores signatures, but Make.py still resolves aps-environment from a
 # profile whose application-identifier is <team_id>.<bundle_id>. The fake profiles are issued for
-# ph.telegra.Telegraph, so the Ghostgram profiles (build-system/ghostgram-codesigning, gitignored)
+# ph.telegra.Telegraph, so the Spygram profiles (build-system/ghostgram-codesigning, gitignored)
 # are used when present; GG_CODESIGN overrides.
 #
 # Do not pipe this through grep: bazel's "[N / TOTAL] <action>" line is the only progress
@@ -51,6 +51,9 @@ apply_patch submodules/TgVoipWebrtc/tgcalls build-system/GGPatches/tgcalls-call-
 # GGBuildRelease.sh reuses the patch step only.
 [ "${GG_PATCHES_ONLY:-0}" = "1" ] && exit 0
 
+# Keep the local Bazel disk cache bounded (~25 GiB). It only holds reusable action results;
+# pruning its oldest files never touches the output base or the incremental build state.
+python3 build-system/GGTrimBazelCache.py --max-gb 25 || true
 python3 build-system/Make/Make.py --overrideXcodeVersion \
     --cacheDir ~/telegram-bazel-cache \
     build \
@@ -61,6 +64,7 @@ python3 build-system/Make/Make.py --overrideXcodeVersion \
 
 # PIPESTATUS[0] is Make.py's status; [1] would be tee's, which is always 0.
 status=${PIPESTATUS[0]}
+python3 build-system/GGTrimBazelCache.py --max-gb 25 || true
 echo
 if [ "$status" = "0" ]; then
     echo "BUILD OK"

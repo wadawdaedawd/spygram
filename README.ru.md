@@ -2,8 +2,10 @@
 
 [English](README.md) · **Русский**
 
-Spygram — неофициальный клиент Telegram для iOS. Он собран на официальном исходном коде
-[Telegram iOS](https://github.com/TelegramMessenger/Telegram-iOS) (13.0) и добавляет функции
+Spygram — неофициальный клиент Telegram для iOS. Это изменённая версия
+[Ghostgram](https://github.com/ichmagmaus111/ghostgram) от
+[ichmagmaus111](https://github.com/ichmagmaus111), собранного на официальном исходном коде
+[Telegram iOS](https://github.com/TelegramMessenger/Telegram-iOS) (13.0). Spygram добавляет функции
 приватности, истории сообщений и оформления. Все они в одном меню: **Настройки → Spygram**.
 
 Spygram не связан с Telegram.
@@ -88,8 +90,8 @@ Spygram не связан с Telegram.
 1. Склонировать репозиторий с подмодулями:
 
    ```sh
-   git clone --recursive -j8 https://github.com/ichmagmaus111/ghostgram.git
-   cd ghostgram
+   git clone --recursive -j8 https://github.com/wadawdaedawd/spygram.git
+   cd spygram
    ```
 
 2. Создать файл конфигурации и заполнить его: `api_id` и `api_hash` с
@@ -147,6 +149,14 @@ Ghostgram/Features/Vless/Core/build-core.sh
 Spygram распространяется по [GNU General Public License v2](LICENSE), как и исходный код Telegram iOS,
 на котором он построен. У сторонних компонентов свои лицензии; их список есть в приложении
 (**Настройки → Spygram → О приложении → Сторонние компоненты**).
+
+## Благодарности
+
+- [Ghostgram](https://github.com/ichmagmaus111/ghostgram) от
+  [ichmagmaus111](https://github.com/ichmagmaus111) — открытый клиент, исходный код которого лёг в основу
+  Spygram.
+- [Telegram iOS](https://github.com/TelegramMessenger/Telegram-iOS) — официальный клиент Telegram,
+  на котором собран Spygram.
 
 Если собираешь своё приложение из этого кода, соблюдай
 [правила Telegram для разработчиков](https://github.com/TelegramMessenger/Telegram-iOS#creating-your-telegram-application):

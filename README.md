@@ -2,8 +2,10 @@
 
 **English** · [Русский](README.ru.md)
 
-Spygram is an unofficial Telegram client for iOS. It is built on the official
-[Telegram iOS](https://github.com/TelegramMessenger/Telegram-iOS) source code (13.0) and adds privacy,
+Spygram is an unofficial Telegram client for iOS. It is a modified version of
+[Ghostgram](https://github.com/ichmagmaus111/ghostgram) by
+[ichmagmaus111](https://github.com/ichmagmaus111), which is built on the official
+[Telegram iOS](https://github.com/TelegramMessenger/Telegram-iOS) source code (13.0). Spygram adds privacy,
 message history and customization features. All of them are in one menu: **Settings → Spygram**.
 
 Spygram is not affiliated with Telegram.
@@ -91,8 +93,8 @@ run.
 1. Clone the repository with its submodules:
 
    ```sh
-   git clone --recursive -j8 https://github.com/ichmagmaus111/ghostgram.git
-   cd ghostgram
+   git clone --recursive -j8 https://github.com/wadawdaedawd/spygram.git
+   cd spygram
    ```
 
 2. Create the configuration file and fill it in: `api_id` and `api_hash` from
@@ -151,6 +153,13 @@ says that the core is not included.
 Spygram is distributed under the [GNU General Public License v2](LICENSE), like the Telegram iOS source
 code it is based on. Third-party components keep their own licenses; the list is in the app
 (**Settings → Spygram → About → Third-Party Components**).
+
+## Credits
+
+- [Ghostgram](https://github.com/ichmagmaus111/ghostgram) by
+  [ichmagmaus111](https://github.com/ichmagmaus111) — the open-source client Spygram is based on.
+- [Telegram iOS](https://github.com/TelegramMessenger/Telegram-iOS) — the official Telegram client
+  Spygram builds on.
 
 If you build your own app from this code, follow Telegram's
 [rules for developers](https://github.com/TelegramMessenger/Telegram-iOS#creating-your-telegram-application):

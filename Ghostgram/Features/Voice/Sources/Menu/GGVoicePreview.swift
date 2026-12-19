@@ -45,6 +45,7 @@ final class GGVoicePreviewPlayer: NSObject, AVAudioPlayerDelegate {
     private var ownsAudioSession = false
     /// Bumped on every play/stop; a completion from an earlier request is ignored.
     private var sampleGeneration = 0
+    private var renderWork: DispatchWorkItem?
     private var player: AVAudioPlayer?
     private let isPlayingPromise = ValuePromise<Bool>(false, ignoreRepeated: true)
 
@@ -66,28 +67,29 @@ final class GGVoicePreviewPlayer: NSObject, AVAudioPlayerDelegate {
                 self.stop()
                 return
             }
-            var samples = sample.samples
-            let sampleRate = sample.sampleRate
-            if processed {
-                GGVoicePreviewPlayer.applyVoice(&samples, sampleRate: sampleRate)
-                GGVoicePreviewPlayer.appendMusicIfNeeded(&samples, sampleRate: sampleRate)
-                if let gains = GGVoiceEqualizer.previewGains() {
-                    gains.withUnsafeBufferPointer { gainsBuffer in
-                        samples.withUnsafeMutableBufferPointer { buffer in
-                            if let gainsBase = gainsBuffer.baseAddress, let base = buffer.baseAddress {
-                                GGAudioEqualizerProcessOffline(gainsBase, base, buffer.count, UInt32(sampleRate))
-                            }
-                        }
+            // Snapshot the settings on main. The serial queue owns all DSP and WAV work.
+            let generation = self.sampleGeneration
+            let preset = processed ? GGVoicePresets.params(for: GGVoicePresets.selectedPreset) : nil
+            let gains = processed ? GGVoiceEqualizer.previewGains() : nil
+            let work = DispatchWorkItem { [weak self] in
+                let data = GGVoicePreviewPlayer.render(sample, preset: preset, gains: gains)
+                Queue.mainQueue().async { [weak self] in
+                    guard let self, self.sampleGeneration == generation else {
+                        return
                     }
+                    self.renderWork = nil
+                    self.startPlayback(data: data)
                 }
             }
-            let data = GGVoicePreviewPlayer.wavData(samples, sampleRate: sampleRate)
-            self.startPlayback(data: data)
+            self.renderWork = work
+            self.synthesisQueue.async(execute: work)
         })
     }
 
     func stop() {
         self.sampleGeneration += 1
+        self.renderWork?.cancel()
+        self.renderWork = nil
         self.synthesizer?.stopSpeaking(at: .immediate)
         self.synthesizer = nil
         self.player?.stop()
@@ -110,11 +112,16 @@ final class GGVoicePreviewPlayer: NSObject, AVAudioPlayerDelegate {
         do {
             try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
             try session.setActive(true)
-            self.ownsAudioSession = true
         } catch {
-            try? session.setCategory(.playback)
-            try? session.setActive(true)
+            do {
+                try session.setCategory(.playback)
+                try session.setActive(true)
+            } catch {
+                self.stop()
+                return
+            }
         }
+        self.ownsAudioSession = true
         player.prepareToPlay()
         if !player.play() {
             self.stop()
@@ -122,6 +129,14 @@ final class GGVoicePreviewPlayer: NSObject, AVAudioPlayerDelegate {
     }
 
     func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        self.stopIfCurrent(player)
+    }
+
+    func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) {
+        self.stopIfCurrent(player)
+    }
+
+    private func stopIfCurrent(_ player: AVAudioPlayer) {
         Queue.mainQueue().async {
             if self.player === player {
                 self.stop()
@@ -234,8 +249,27 @@ final class GGVoicePreviewPlayer: NSObject, AVAudioPlayerDelegate {
         return Sample(language: language, samples: samples, sampleRate: sampleRate)
     }
 
-    private static func applyVoice(_ samples: inout [Float], sampleRate: Double) {
-        var params = GGVoicePresets.params(for: GGVoicePresets.selectedPreset)
+    private static func render(_ sample: Sample, preset: GGVoiceParams?, gains: [Float]?) -> Data {
+        var samples = sample.samples
+        let sampleRate = sample.sampleRate
+        if let preset {
+            self.applyVoice(&samples, sampleRate: sampleRate, preset: preset)
+        }
+        if let gains {
+            self.appendMusic(&samples, sampleRate: sampleRate)
+            gains.withUnsafeBufferPointer { gainsBuffer in
+                samples.withUnsafeMutableBufferPointer { buffer in
+                    if let gainsBase = gainsBuffer.baseAddress, let base = buffer.baseAddress {
+                        GGAudioEqualizerProcessOffline(gainsBase, base, buffer.count, UInt32(sampleRate))
+                    }
+                }
+            }
+        }
+        return self.wavData(samples, sampleRate: sampleRate)
+    }
+
+    private static func applyVoice(_ samples: inout [Float], sampleRate: Double, preset: GGVoiceParams) {
+        var params = preset
         if GGVoiceParamsIsIdentity(&params) {
             return
         }
@@ -253,13 +287,11 @@ final class GGVoicePreviewPlayer: NSObject, AVAudioPlayerDelegate {
         }
     }
 
-    private static func appendMusicIfNeeded(_ samples: inout [Float], sampleRate: Double) {
-        guard GGVoiceEqualizer.previewGains() != nil else {
-            return
-        }
+    private static func appendMusic(_ samples: inout [Float], sampleRate: Double) {
         let gap = Int(sampleRate * 0.3)
-        samples.append(contentsOf: [Float](repeating: 0.0, count: gap))
         let count = Int(sampleRate * 2.0)
+        samples.reserveCapacity(samples.count + gap + count)
+        samples.append(contentsOf: repeatElement(Float(0), count: gap))
         var rng: UInt32 = 0x12345678
         for i in 0 ..< count {
             let t = Double(i) / sampleRate
@@ -283,7 +315,8 @@ final class GGVoicePreviewPlayer: NSObject, AVAudioPlayerDelegate {
         }
         let scale: Float = peak > 0.0 ? min(4.0, 0.9 / peak) : 1.0
         let rate = UInt32(sampleRate)
-        var data = Data()
+        let byteCount = UInt32(samples.count * MemoryLayout<Int16>.size)
+        var data = Data(capacity: 44 + Int(byteCount))
         func appendUInt32(_ value: UInt32) {
             var littleEndian = value.littleEndian
             withUnsafeBytes(of: &littleEndian) { data.append(contentsOf: $0) }
@@ -292,8 +325,7 @@ final class GGVoicePreviewPlayer: NSObject, AVAudioPlayerDelegate {
             var littleEndian = value.littleEndian
             withUnsafeBytes(of: &littleEndian) { data.append(contentsOf: $0) }
         }
-        let byteCount = UInt32(samples.count * 2)
-        data.append(contentsOf: Array("RIFF".utf8))
+        data.append(contentsOf: "RIFF".utf8)
         appendUInt32(36 + byteCount)
         data.append(contentsOf: Array("WAVEfmt ".utf8))
         appendUInt32(16)
@@ -305,10 +337,15 @@ final class GGVoicePreviewPlayer: NSObject, AVAudioPlayerDelegate {
         appendUInt16(16)
         data.append(contentsOf: Array("data".utf8))
         appendUInt32(byteCount)
-        data.reserveCapacity(data.count + samples.count * 2)
-        for value in samples {
-            let scaled = max(-1.0, min(1.0, value * scale))
-            appendUInt16(UInt16(bitPattern: Int16(scaled * 32767.0)))
+        // Allocate the PCM payload once. Store little-endian samples in place.
+        let payloadOffset = data.count
+        data.count += Int(byteCount)
+        data.withUnsafeMutableBytes { (bytes: UnsafeMutableRawBufferPointer) in
+            for (index, value) in samples.enumerated() {
+                let scaled = max(-1.0, min(1.0, value * scale))
+                let pcm = Int16(scaled * 32767.0).littleEndian
+                bytes.storeBytes(of: pcm, toByteOffset: payloadOffset + index * MemoryLayout<Int16>.size, as: Int16.self)
+            }
         }
         return data
     }

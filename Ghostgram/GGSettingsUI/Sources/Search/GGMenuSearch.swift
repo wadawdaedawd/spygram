@@ -192,6 +192,28 @@ func ggMenuSearch(query: String, menuContext: GGMenuContext) -> [GGMenuSearchEnt
     return ranked.map { $0.entry }
 }
 
+/// Folding is asked for every title, keyword and path segment on every keystroke, and the same
+/// strings come back query after query. Foundation's folding is deterministic, so the result is
+/// memoized: typing costs one dictionary lookup per string instead of a Unicode fold.
+private final class GGMenuFoldCache {
+    static let shared = GGMenuFoldCache()
+
+    private var values: [String: String] = [:]
+
+    func fold(_ string: String) -> String {
+        if let value = self.values[string] {
+            return value
+        }
+        if self.values.count > 4096 {
+            self.values.removeAll(keepingCapacity: true)
+        }
+        let value = string.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil).lowercased()
+        self.values[string] = value
+        return value
+    }
+}
+
 func ggFoldForSearch(_ string: String) -> String {
-    return string.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil).lowercased()
+    assert(Thread.isMainThread)
+    return GGMenuFoldCache.shared.fold(string)
 }

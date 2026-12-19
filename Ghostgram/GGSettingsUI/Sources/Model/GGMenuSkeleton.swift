@@ -132,55 +132,53 @@ private struct GGSkeletonTab {
     let title: () -> String
     let info: () -> String
     let icon: GGMenuIcon
-    let emoji: String
     let topView: GGMenuTopView?
 
-    init(id: GGMenuTabID, section: GGMenuSectionID, order: Int, title: @escaping () -> String, info: @escaping () -> String, icon: GGMenuIcon, emoji: String, topView: GGMenuTopView? = nil) {
+    init(id: GGMenuTabID, section: GGMenuSectionID, order: Int, title: @escaping () -> String, info: @escaping () -> String, icon: GGMenuIcon, topView: GGMenuTopView? = nil) {
         self.id = id
         self.section = section
         self.order = order
         self.title = title
         self.info = info
         self.icon = icon
-        self.emoji = emoji
         self.topView = topView
     }
 }
 
 private func ggSkeletonTabs() -> [GGSkeletonTab] {
     return [
-        GGSkeletonTab(id: .privacyGhostExceptions, section: .privacyTabs, order: 100, title: { GGStrings.Menu.Tab.Privacy.ghostExceptions }, info: { GGStrings.Menu.Tab.Privacy.ghostExceptionsInfo }, icon: .bundle("Chat/Context Menu/Eye"), emoji: "👥"),
-        GGSkeletonTab(id: .privacySendDelay, section: .privacyTabs, order: 200, title: { GGStrings.Menu.Tab.Privacy.sendDelay }, info: { GGStrings.Menu.Tab.Privacy.sendDelayInfo }, icon: .bundle("Chat/Context Menu/Schedule"), emoji: "⏳"),
-        GGSkeletonTab(id: .privacySpoofing, section: .privacyTabs, order: 300, title: { GGStrings.Menu.Tab.Privacy.spoofing }, info: { GGStrings.Menu.Tab.Privacy.spoofingInfo }, icon: .bundle("Chat/Context Menu/Replace"), emoji: "🎭"),
-        GGSkeletonTab(id: .privacyAnonymousMode, section: .privacyTabs, order: 400, title: { GGStrings.Menu.Tab.Privacy.anonymousMode }, info: { GGStrings.Menu.Tab.Privacy.anonymousModeInfo }, icon: .bundle("Chat/Context Menu/EyeLocked"), emoji: "🕶"),
+        GGSkeletonTab(id: .privacyGhostExceptions, section: .privacyTabs, order: 100, title: { GGStrings.Menu.Tab.Privacy.ghostExceptions }, info: { GGStrings.Menu.Tab.Privacy.ghostExceptionsInfo }, icon: .bundle("Chat/Context Menu/Eye")),
+        GGSkeletonTab(id: .privacySendDelay, section: .privacyTabs, order: 200, title: { GGStrings.Menu.Tab.Privacy.sendDelay }, info: { GGStrings.Menu.Tab.Privacy.sendDelayInfo }, icon: .bundle("Chat/Context Menu/Schedule")),
+        GGSkeletonTab(id: .privacySpoofing, section: .privacyTabs, order: 300, title: { GGStrings.Menu.Tab.Privacy.spoofing }, info: { GGStrings.Menu.Tab.Privacy.spoofingInfo }, icon: .bundle("Chat/Context Menu/Replace")),
+        GGSkeletonTab(id: .privacyAnonymousMode, section: .privacyTabs, order: 400, title: { GGStrings.Menu.Tab.Privacy.anonymousMode }, info: { GGStrings.Menu.Tab.Privacy.anonymousModeInfo }, icon: .bundle("Chat/Context Menu/EyeLocked")),
 
-        GGSkeletonTab(id: .messagesAntiDelete, section: .messagesTabs, order: 100, title: { GGStrings.Menu.Tab.Messages.antiDelete }, info: { GGStrings.Menu.Tab.Messages.antiDeleteInfo }, icon: .bundle("Chat/Context Menu/Delete"), emoji: "🗑"),
-        GGSkeletonTab(id: .messagesRestrictions, section: .messagesTabs, order: 200, title: { GGStrings.Menu.Tab.Messages.restrictions }, info: { GGStrings.Menu.Tab.Messages.restrictionsInfo }, icon: .bundle("Chat/Context Menu/Copy"), emoji: "🔓"),
-        GGSkeletonTab(id: .messagesSending, section: .messagesTabs, order: 300, title: { GGStrings.Menu.Tab.Messages.sending }, info: { GGStrings.Menu.Tab.Messages.sendingInfo }, icon: .bundle("Chat/Context Menu/FormatText"), emoji: "✉️"),
-        GGSkeletonTab(id: .messagesTranslation, section: .messagesTabs, order: 400, title: { GGStrings.Menu.Tab.Messages.translation }, info: { GGStrings.Menu.Tab.Messages.translationInfo }, icon: .bundle("Chat/Context Menu/Translate"), emoji: "🌐"),
-        GGSkeletonTab(id: .messagesMenuGestures, section: .messagesTabs, order: 500, title: { GGStrings.Menu.Tab.Messages.menuGestures }, info: { GGStrings.Menu.Tab.Messages.menuGesturesInfo }, icon: .bundle("Chat/Context Menu/List"), emoji: "👆"),
-        GGSkeletonTab(id: .messagesExport, section: .messagesTabs, order: 600, title: { GGStrings.Menu.Tab.Messages.export }, info: { GGStrings.Menu.Tab.Messages.exportInfo }, icon: .bundle("Chat/Context Menu/Share"), emoji: "📦"),
+        GGSkeletonTab(id: .messagesAntiDelete, section: .messagesTabs, order: 100, title: { GGStrings.Menu.Tab.Messages.antiDelete }, info: { GGStrings.Menu.Tab.Messages.antiDeleteInfo }, icon: .bundle("Chat/Context Menu/Delete")),
+        GGSkeletonTab(id: .messagesRestrictions, section: .messagesTabs, order: 200, title: { GGStrings.Menu.Tab.Messages.restrictions }, info: { GGStrings.Menu.Tab.Messages.restrictionsInfo }, icon: .bundle("Chat/Context Menu/Copy")),
+        GGSkeletonTab(id: .messagesSending, section: .messagesTabs, order: 300, title: { GGStrings.Menu.Tab.Messages.sending }, info: { GGStrings.Menu.Tab.Messages.sendingInfo }, icon: .bundle("Chat/Context Menu/FormatText")),
+        GGSkeletonTab(id: .messagesTranslation, section: .messagesTabs, order: 400, title: { GGStrings.Menu.Tab.Messages.translation }, info: { GGStrings.Menu.Tab.Messages.translationInfo }, icon: .bundle("Chat/Context Menu/Translate")),
+        GGSkeletonTab(id: .messagesMenuGestures, section: .messagesTabs, order: 500, title: { GGStrings.Menu.Tab.Messages.menuGestures }, info: { GGStrings.Menu.Tab.Messages.menuGesturesInfo }, icon: .bundle("Chat/Context Menu/List")),
+        GGSkeletonTab(id: .messagesExport, section: .messagesTabs, order: 600, title: { GGStrings.Menu.Tab.Messages.export }, info: { GGStrings.Menu.Tab.Messages.exportInfo }, icon: .bundle("Chat/Context Menu/Share")),
 
-        GGSkeletonTab(id: .mediaVoice, section: .mediaTabs, order: 100, title: { GGStrings.Menu.Tab.Media.voice }, info: { GGStrings.Menu.Tab.Media.voiceInfo }, icon: .bundle("Chat/Context Menu/VoiceChat"), emoji: "🎙"),
-        GGSkeletonTab(id: .mediaCameraVideoMessages, section: .mediaTabs, order: 200, title: { GGStrings.Menu.Tab.Media.cameraVideoMessages }, info: { GGStrings.Menu.Tab.Media.cameraVideoMessagesInfo }, icon: .bundle("Chat/Context Menu/Camera"), emoji: "📹"),
-        GGSkeletonTab(id: .mediaCalls, section: .mediaTabs, order: 300, title: { GGStrings.Menu.Tab.Media.calls }, info: { GGStrings.Menu.Tab.Media.callsInfo }, icon: .bundle("Chat/Context Menu/PhoneCall"), emoji: "📞"),
-        GGSkeletonTab(id: .mediaDownloads, section: .mediaTabs, order: 400, title: { GGStrings.Menu.Tab.Media.downloads }, info: { GGStrings.Menu.Tab.Media.downloadsInfo }, icon: .bundle("Chat/Context Menu/Download"), emoji: "⚡️"),
+        GGSkeletonTab(id: .mediaVoice, section: .mediaTabs, order: 100, title: { GGStrings.Menu.Tab.Media.voice }, info: { GGStrings.Menu.Tab.Media.voiceInfo }, icon: .bundle("Chat/Context Menu/VoiceChat")),
+        GGSkeletonTab(id: .mediaCameraVideoMessages, section: .mediaTabs, order: 200, title: { GGStrings.Menu.Tab.Media.cameraVideoMessages }, info: { GGStrings.Menu.Tab.Media.cameraVideoMessagesInfo }, icon: .bundle("Chat/Context Menu/Camera")),
+        GGSkeletonTab(id: .mediaCalls, section: .mediaTabs, order: 300, title: { GGStrings.Menu.Tab.Media.calls }, info: { GGStrings.Menu.Tab.Media.callsInfo }, icon: .bundle("Chat/Context Menu/PhoneCall")),
+        GGSkeletonTab(id: .mediaDownloads, section: .mediaTabs, order: 400, title: { GGStrings.Menu.Tab.Media.downloads }, info: { GGStrings.Menu.Tab.Media.downloadsInfo }, icon: .bundle("Chat/Context Menu/Download")),
 
-        GGSkeletonTab(id: .appearanceMessages, section: .appearanceTabs, order: 100, title: { GGStrings.Menu.Tab.Appearance.messages }, info: { GGStrings.Menu.Tab.Appearance.messagesInfo }, icon: .bundle("Chat/Context Menu/MessageBubble"), emoji: "💬"),
-        GGSkeletonTab(id: .appearanceChatList, section: .appearanceTabs, order: 200, title: { GGStrings.Menu.Tab.Appearance.chatList }, info: { GGStrings.Menu.Tab.Appearance.chatListInfo }, icon: .bundle("Chat/Context Menu/Chats"), emoji: "📋"),
-        GGSkeletonTab(id: .appearancePanels, section: .appearanceTabs, order: 300, title: { GGStrings.Menu.Tab.Appearance.panels }, info: { GGStrings.Menu.Tab.Appearance.panelsInfo }, icon: .bundle("Chat/Context Menu/AlignBottom"), emoji: "🧩"),
-        GGSkeletonTab(id: .appearanceThemeBackground, section: .appearanceTabs, order: 400, title: { GGStrings.Menu.Tab.Appearance.themeBackground }, info: { GGStrings.Menu.Tab.Appearance.themeBackgroundInfo }, icon: .bundle("Chat/Context Menu/ApplyTheme"), emoji: "🎨"),
-        GGSkeletonTab(id: .appearanceIcons, section: .appearanceTabs, order: 500, title: { GGStrings.Menu.Tab.Appearance.icons }, info: { GGStrings.Menu.Tab.Appearance.iconsInfo }, icon: .bundle("Chat/Context Menu/Apps"), emoji: "🖼"),
-        GGSkeletonTab(id: .appearanceProfileSettings, section: .appearanceTabs, order: 600, title: { GGStrings.Menu.Tab.Appearance.profileSettings }, info: { GGStrings.Menu.Tab.Appearance.profileSettingsInfo }, icon: .bundle("Chat/Context Menu/User"), emoji: "🪪"),
+        GGSkeletonTab(id: .appearanceMessages, section: .appearanceTabs, order: 100, title: { GGStrings.Menu.Tab.Appearance.messages }, info: { GGStrings.Menu.Tab.Appearance.messagesInfo }, icon: .bundle("Chat/Context Menu/MessageBubble")),
+        GGSkeletonTab(id: .appearanceChatList, section: .appearanceTabs, order: 200, title: { GGStrings.Menu.Tab.Appearance.chatList }, info: { GGStrings.Menu.Tab.Appearance.chatListInfo }, icon: .bundle("Chat/Context Menu/Chats")),
+        GGSkeletonTab(id: .appearancePanels, section: .appearanceTabs, order: 300, title: { GGStrings.Menu.Tab.Appearance.panels }, info: { GGStrings.Menu.Tab.Appearance.panelsInfo }, icon: .bundle("Chat/Context Menu/AlignBottom")),
+        GGSkeletonTab(id: .appearanceThemeBackground, section: .appearanceTabs, order: 400, title: { GGStrings.Menu.Tab.Appearance.themeBackground }, info: { GGStrings.Menu.Tab.Appearance.themeBackgroundInfo }, icon: .bundle("Chat/Context Menu/ApplyTheme")),
+        GGSkeletonTab(id: .appearanceIcons, section: .appearanceTabs, order: 500, title: { GGStrings.Menu.Tab.Appearance.icons }, info: { GGStrings.Menu.Tab.Appearance.iconsInfo }, icon: .bundle("Chat/Context Menu/Apps")),
+        GGSkeletonTab(id: .appearanceProfileSettings, section: .appearanceTabs, order: 600, title: { GGStrings.Menu.Tab.Appearance.profileSettings }, info: { GGStrings.Menu.Tab.Appearance.profileSettingsInfo }, icon: .bundle("Chat/Context Menu/User")),
 
-        GGSkeletonTab(id: .securityChatProtection, section: .securityTabs, order: 100, title: { GGStrings.Menu.Tab.Security.chatProtection }, info: { GGStrings.Menu.Tab.Security.chatProtectionInfo }, icon: .bundle("Chat/Context Menu/Lock"), emoji: "🔐"),
-        GGSkeletonTab(id: .securityPasscode, section: .securityTabs, order: 300, title: { GGStrings.Menu.Tab.Security.passcode }, info: { GGStrings.Menu.Tab.Security.passcodeInfo }, icon: .bundle("Chat/Context Menu/FaceId"), emoji: "🔢"),
-        GGSkeletonTab(id: .securityAccounts, section: .securityTabs, order: 400, title: { GGStrings.Menu.Tab.Security.accounts }, info: { GGStrings.Menu.Tab.Security.accountsInfo }, icon: .bundle("Chat/Context Menu/AddUser"), emoji: "👤"),
+        GGSkeletonTab(id: .securityChatProtection, section: .securityTabs, order: 100, title: { GGStrings.Menu.Tab.Security.chatProtection }, info: { GGStrings.Menu.Tab.Security.chatProtectionInfo }, icon: .bundle("Chat/Context Menu/Lock")),
+        GGSkeletonTab(id: .securityPasscode, section: .securityTabs, order: 300, title: { GGStrings.Menu.Tab.Security.passcode }, info: { GGStrings.Menu.Tab.Security.passcodeInfo }, icon: .bundle("Chat/Context Menu/FaceId")),
+        GGSkeletonTab(id: .securityAccounts, section: .securityTabs, order: 400, title: { GGStrings.Menu.Tab.Security.accounts }, info: { GGStrings.Menu.Tab.Security.accountsInfo }, icon: .bundle("Chat/Context Menu/AddUser")),
 
-        GGSkeletonTab(id: .moreVpn, section: .moreTabs, order: 100, title: { GGStrings.Menu.Tab.More.vpn }, info: { GGStrings.Menu.Tab.More.vpnInfo }, icon: .bundle("Chat/Context Menu/Globe"), emoji: "🛡"),
-        GGSkeletonTab(id: .moreFakeGifts, section: .moreTabs, order: 300, title: { GGStrings.Menu.Tab.More.fakeGifts }, info: { GGStrings.Menu.Tab.More.fakeGiftsInfo }, icon: .bundle("Chat/Context Menu/Gift"), emoji: "🎁"),
-        GGSkeletonTab(id: .moreGhostgramSettings, section: .moreTabs, order: 400, title: { GGStrings.Menu.Tab.More.ghostgramSettings }, info: { GGStrings.Menu.Tab.More.ghostgramSettingsInfo }, icon: .bundle("Chat/Context Menu/Settings"), emoji: "⚙️"),
-        GGSkeletonTab(id: .moreAbout, section: .moreTabs, order: 500, title: { GGStrings.Menu.Tab.More.about }, info: { GGStrings.Menu.Tab.More.aboutInfo }, icon: .bundle("Chat/Context Menu/Info"), emoji: "👻", topView: GGMenuTopView(content: .image("GGSettingsUI/SpygramChannelLogo"), text: { "@spygramapp" }))
+        GGSkeletonTab(id: .moreVpn, section: .moreTabs, order: 100, title: { GGStrings.Menu.Tab.More.vpn }, info: { GGStrings.Menu.Tab.More.vpnInfo }, icon: .bundle("Chat/Context Menu/Globe")),
+        GGSkeletonTab(id: .moreFakeGifts, section: .moreTabs, order: 300, title: { GGStrings.Menu.Tab.More.fakeGifts }, info: { GGStrings.Menu.Tab.More.fakeGiftsInfo }, icon: .bundle("Chat/Context Menu/Gift")),
+        GGSkeletonTab(id: .moreGhostgramSettings, section: .moreTabs, order: 400, title: { GGStrings.Menu.Tab.More.ghostgramSettings }, info: { GGStrings.Menu.Tab.More.ghostgramSettingsInfo }, icon: .bundle("Chat/Context Menu/Settings")),
+        GGSkeletonTab(id: .moreAbout, section: .moreTabs, order: 500, title: { GGStrings.Menu.Tab.More.about }, info: { GGStrings.Menu.Tab.More.aboutInfo }, icon: .bundle("Chat/Context Menu/Info"), topView: GGMenuTopView(content: .image("GGSettingsUI/SpygramChannelLogo"), text: { "@spygramapp" }))
     ]
 }
 
@@ -202,14 +200,14 @@ func ggRegisterMenuSkeleton() {
 
     // Tabs, their links and their default sections.
     for tab in ggSkeletonTabs() {
-        let emoji = tab.emoji
         let info = tab.info
         GGMenuRegistry.register(
             tab: GGMenuTabDescriptor(
                 id: tab.id,
                 parent: GGMenuStorage.shared.sectionsById[tab.section]?.screen ?? .root,
                 title: tab.title,
-                topView: tab.topView ?? GGMenuTopView(content: .emoji(emoji), text: info),
+                // Every tab leads with its own line glyph (owner style: no emoji at the top of tabs).
+                topView: tab.topView ?? GGMenuTopView(content: .icon(tab.icon), text: info),
                 searchKeywords: { [info()] }
             ),
             linkIn: tab.section,

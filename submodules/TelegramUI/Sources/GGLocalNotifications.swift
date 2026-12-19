@@ -116,6 +116,7 @@ public enum GGLocalNotifications {
         }
 
         let identifier = "gg-\(accountContext.account.id.int64)-\(firstMessage.id.peerId.toInt64())-\(firstMessage.id.namespace)-\(firstMessage.id.id)"
+        let conversationKey = "gg:\(accountContext.account.id.int64):\(firstMessage.id.peerId.toInt64())" + (firstMessage.threadId.map { ":\($0)" } ?? "")
         let sender: EnginePeer
         if case let .channel(channel) = peer, case .broadcast = channel.info {
             sender = peer
@@ -134,7 +135,7 @@ public enum GGLocalNotifications {
             content.title = GGLocalNotifications.decoratedName(title, accountName: accountName, silent: isMuted)
             content.body = body
             content.sound = isMuted ? nil : .default
-            content.threadIdentifier = "\(firstMessage.id.peerId.toInt64())"
+            content.threadIdentifier = conversationKey
             // "c" makes the tap handler parse the message id and open the chat at that message.
             content.categoryIdentifier = "c"
 
@@ -168,7 +169,7 @@ public enum GGLocalNotifications {
                     outgoingMessageType: .outgoingMessageText,
                     content: body,
                     speakableGroupName: INSpeakableString(spokenPhrase: displayedSenderName),
-                    conversationIdentifier: "\(firstMessage.id.peerId.toInt64())",
+                    conversationIdentifier: conversationKey,
                     serviceName: nil,
                     sender: senderPerson,
                     attachments: nil
@@ -178,14 +179,17 @@ public enum GGLocalNotifications {
                 interaction.direction = .incoming
                 interaction.donate(completion: nil)
                 do {
-                    notificationContent = try content.updating(from: intent) as! UNMutableNotificationContent
+                    let updated = try content.updating(from: intent)
+                    if let mutableContent = updated.mutableCopy() as? UNMutableNotificationContent {
+                        notificationContent = mutableContent
+                    }
                 } catch {
                 }
             }
 
             notificationContent.body = body
             notificationContent.sound = isMuted ? nil : .default
-            notificationContent.threadIdentifier = "\(firstMessage.id.peerId.toInt64())"
+            notificationContent.threadIdentifier = conversationKey
             notificationContent.categoryIdentifier = "c"
             var userInfo: [AnyHashable: Any] = [
                 "accountId": accountContext.account.id.int64,

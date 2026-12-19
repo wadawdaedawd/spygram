@@ -83,7 +83,7 @@ enum GGVoiceMenu {
         GGMenuRegistry.register(GGVoiceMenu.toggle("voice.morph.voiceMessages", section: GGVoiceMenu.morphSection, order: 300, setting: GGVoiceSettings.morphVoiceMessages, title: { GGStrings.Voice.Menu.morphVoiceMessages }, subtitle: { GGStrings.Voice.Menu.morphVoiceMessagesInfo }, isVisible: morphOn))
         GGMenuRegistry.register(GGVoiceMenu.toggle("voice.morph.roundVideos", section: GGVoiceMenu.morphSection, order: 400, setting: GGVoiceSettings.morphRoundVideos, title: { GGStrings.Voice.Menu.morphRoundVideos }, isVisible: morphOn))
         GGMenuRegistry.register(GGVoiceMenu.toggle("voice.morph.calls", section: GGVoiceMenu.morphSection, order: 500, setting: GGVoiceSettings.morphCalls, title: { GGStrings.Voice.Menu.morphCalls }, subtitle: { GGStrings.Voice.Menu.morphCallsInfo }, isVisible: morphOn))
-        GGMenuRegistry.register(tab: GGMenuTabDescriptor(id: GGVoiceMenu.customTab, parent: screen, title: { GGStrings.Voice.Custom.title }, topView: GGMenuTopView(content: .emoji("🎛"), text: { GGStrings.Voice.Custom.info }), searchKeywords: { [GGStrings.Voice.Menu.keywordMorph] }), linkIn: GGVoiceMenu.morphSection, order: 600, subtitle: { GGStrings.Voice.Menu.customInfo }, icon: .system("slider.horizontal.3"), label: { _ in
+        GGMenuRegistry.register(tab: GGMenuTabDescriptor(id: GGVoiceMenu.customTab, parent: screen, title: { GGStrings.Voice.Custom.title }, topView: GGMenuTopView(content: .icon(.system("slider.horizontal.3")), text: { GGStrings.Voice.Custom.info }), searchKeywords: { [GGStrings.Voice.Menu.keywordMorph] }), linkIn: GGVoiceMenu.morphSection, order: 600, subtitle: { GGStrings.Voice.Menu.customInfo }, icon: .system("slider.horizontal.3"), label: { _ in
             return GGVoicePresets.selectedPreset == .custom ? GGStrings.Voice.Menu.selected : nil
         })
 
@@ -201,7 +201,7 @@ enum GGVoiceMenu {
             return GGMenuChoiceOption(value: preset.rawValue, title: { preset.title })
         }
         GGMenuRegistry.register(GGMenuRow(id: "voice.eq.preset", section: GGVoiceMenu.eqSection, order: 200, title: { GGStrings.Voice.Eq.preset }, kind: .choice(.global(GGVoiceSettings.eqPreset), options: presetOptions), isVisible: eqOn, searchKeywords: { [GGStrings.Voice.Eq.keyword] }))
-        GGMenuRegistry.register(tab: GGMenuTabDescriptor(id: GGVoiceMenu.bandsTab, parent: screen, title: { GGStrings.Voice.Eq.bandsTitle }, topView: GGMenuTopView(content: .emoji("🎚"), text: { GGStrings.Voice.Eq.bandsInfo }), searchKeywords: { [GGStrings.Voice.Eq.keyword] }), linkIn: GGVoiceMenu.eqSection, order: 300, subtitle: { GGStrings.Voice.Eq.bandsSubtitle }, icon: .system("slider.vertical.3"), label: { _ in
+        GGMenuRegistry.register(tab: GGMenuTabDescriptor(id: GGVoiceMenu.bandsTab, parent: screen, title: { GGStrings.Voice.Eq.bandsTitle }, topView: GGMenuTopView(content: .icon(.system("slider.vertical.3")), text: { GGStrings.Voice.Eq.bandsInfo }), searchKeywords: { [GGStrings.Voice.Eq.keyword] }), linkIn: GGVoiceMenu.eqSection, order: 300, subtitle: { GGStrings.Voice.Eq.bandsSubtitle }, icon: .system("slider.vertical.3"), label: { _ in
             return GGVoiceSettings.eqEnabled.value ? GGVoiceEqualizer.Preset(rawValue: GGVoiceSettings.eqPreset.value)?.title : nil
         })
         GGMenuRegistry.register(GGVoiceMenu.toggle("voice.eq.audio", section: GGVoiceMenu.eqSection, order: 400, setting: GGVoiceSettings.eqAudio, title: { GGStrings.Voice.Eq.audio }, isVisible: eqOn))

@@ -3333,7 +3333,8 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
                             messageId = messageIdFromNotification(peerId: peerId, notification: response.notification)
                         }
                         let storyId = storyIdFromNotification(peerId: peerId, notification: response.notification)
-                        self.openChatWhenReady(accountId: accountId, peerId: peerId, threadId: threadId, messageId: messageId, storyId: storyId, chatReadHold: chatReadHold)
+                        let isLocalMessage = response.notification.request.content.userInfo[GGLocalNotifications.markerKey] as? Bool == true && messageId != nil
+                        self.openChatWhenReady(accountId: accountId, peerId: peerId, threadId: threadId, messageId: messageId, storyId: storyId, alwaysKeepMessageId: isLocalMessage, chatReadHold: chatReadHold)
                     }
                 }
                 completionHandler()

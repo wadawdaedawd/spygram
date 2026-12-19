@@ -21,10 +21,6 @@ struct ChatHistoryNavigationStack {
     }
     
     mutating func filterOutIndicesLessThan(_ index: EngineMessage.Index) {
-        for i in (0 ..< self.messageIndices.count).reversed() {
-            if self.messageIndices[i] <= index {
-                self.messageIndices.remove(at: i)
-            }
-        }
+        self.messageIndices.removeAll { $0 <= index }
     }
 }

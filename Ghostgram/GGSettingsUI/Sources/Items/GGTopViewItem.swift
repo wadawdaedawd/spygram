@@ -10,8 +10,9 @@ import ItemListUI
 import AnimatedStickerNode
 import TelegramAnimatedStickerNode
 
-/// Header of a sub-screen: a short centered text, under a bundled animated sticker when the tab has
-/// one. Emoji are not drawn (owner, 2026-10-27: no emoji at the top of tabs). No block background.
+/// Header of a sub-screen: a quiet centered line glyph (or a bundled image / animated sticker when
+/// the tab has one) over a short text. Emoji are not drawn (owner, 2026-10-27: no emoji at the top
+/// of tabs): the tab's own glyph is the anchor instead. No block background, no tile, no glow.
 final class GGTopViewItem: ListViewItem, ItemListItem {
     let context: AccountContext
     let theme: PresentationTheme
@@ -104,20 +105,34 @@ private final class GGTopViewItemNode: ListViewItemNode {
         let makeTextLayout = TextNode.asyncLayout(self.textNode)
 
         return { [weak self] item, params, neighbors in
-            let iconBox: CGFloat
+            var iconBox: CGFloat = 0.0
+            var iconSide: CGFloat = 0.0
+            var topInset: CGFloat = 9.0
+            var bottomInset: CGFloat = 17.0
+            var iconSpacing: CGFloat = 0.0
             switch item.content {
             case .emoji:
-                iconBox = 0.0
+                break
+            case .icon:
+                // The tab's own line glyph: 24 pt on the same 26 pt zone as a menu row, plain,
+                // centered over the text.
+                iconBox = 26.0
+                iconSide = 24.0
+                topInset = 14.0
+                bottomInset = 16.0
+                iconSpacing = 8.0
             case .animation, .image:
                 iconBox = 90.0
+                iconSide = 90.0
+                iconSpacing = 10.0
             }
 
             let textInset: CGFloat = 48.0 + params.leftInset
-            let (textLayout, textApply) = makeTextLayout(TextNodeLayoutArguments(attributedString: NSAttributedString(string: item.text, font: Font.regular(14.0), textColor: item.theme.list.freeTextColor), backgroundColor: nil, maximumNumberOfLines: 0, truncationType: .end, constrainedSize: CGSize(width: max(1.0, params.width - params.rightInset - textInset * 2.0), height: CGFloat.greatestFiniteMagnitude), alignment: .center, cutout: nil, insets: UIEdgeInsets()))
+            // A readable measure on iPad: the hint never runs wider than a phone's text block.
+            let textWidth = min(max(1.0, params.width - params.rightInset - textInset * 2.0), 420.0)
+            let (textLayout, textApply) = makeTextLayout(TextNodeLayoutArguments(attributedString: NSAttributedString(string: item.text, font: Font.regular(14.0), textColor: item.theme.list.freeTextColor), backgroundColor: nil, maximumNumberOfLines: 0, truncationType: .end, constrainedSize: CGSize(width: textWidth, height: CGFloat.greatestFiniteMagnitude), alignment: .center, cutout: nil, insets: UIEdgeInsets()))
 
-            let topInset: CGFloat = 9.0
-            let iconSpacing: CGFloat = iconBox > 0.0 ? 10.0 : 0.0
-            let height = topInset + iconBox + iconSpacing + textLayout.size.height + 17.0
+            let height = topInset + iconBox + iconSpacing + textLayout.size.height + bottomInset
             var insets = itemListNeighborsGroupedInsets(neighbors, params)
             insets.top = 0.0
             let layout = ListViewItemNodeLayout(contentSize: CGSize(width: params.width, height: height), insets: insets)
@@ -130,11 +145,19 @@ private final class GGTopViewItemNode: ListViewItemNode {
                 let _ = textApply()
 
                 let boxFrame = CGRect(origin: CGPoint(x: floor((params.width - iconBox) / 2.0), y: topInset), size: CGSize(width: iconBox, height: iconBox))
+                let glyphFrame = CGRect(origin: CGPoint(x: boxFrame.minX + floor((iconBox - iconSide) / 2.0), y: boxFrame.minY + floor((iconBox - iconSide) / 2.0)), size: CGSize(width: iconSide, height: iconSide))
 
                 switch item.content {
                 case .emoji:
                     strongSelf.animationNode.isHidden = true
                     strongSelf.imageNode.isHidden = true
+                case let .icon(icon):
+                    strongSelf.animationNode.isHidden = true
+                    strongSelf.imageNode.isHidden = false
+                    // The icon cache hands back the very same UIImage for the same glyph and tint,
+                    // so re-applying a rebuilt screen does not re-set the node's contents.
+                    strongSelf.imageNode.image = ggMenuIcon(icon, theme: item.theme)
+                    strongSelf.imageNode.frame = glyphFrame
                 case let .image(name):
                     strongSelf.animationNode.isHidden = true
                     strongSelf.imageNode.isHidden = false

@@ -302,28 +302,8 @@ final class AuthorizedApplicationContext {
 
         let engine = context.engine
         self.notificationMessagesDisposable.set((context.account.stateManager.notificationMessages
-        |> mapToSignal { messageList in
-            return engine.data.get(EngineDataMap(
-                messageList.compactMap { item -> TelegramEngine.EngineData.Item.Messages.ChatListIndex? in
-                    if let message = item.0.first {
-                        return TelegramEngine.EngineData.Item.Messages.ChatListIndex(id: message.id.peerId)
-                    } else {
-                        return nil
-                    }
-                }
-            ))
-            |> map { chatListIndexMap in
-                return messageList.filter { item in
-                    guard let message = item.0.first else {
-                        return false
-                    }
-                    if let maybeChatListIndex = chatListIndexMap[message.id.peerId], maybeChatListIndex != nil {
-                        return true
-                    } else {
-                        return false
-                    }
-                }
-            }
+        |> mapToQueue { messageList in
+            return ggCheckedNotificationBatch(messageList, engine: engine, forLocalDelivery: false)
         }
         |> deliverOn(Queue.mainQueue())).start(next: { [weak self] messageList in
             if messageList.isEmpty {

@@ -11,8 +11,12 @@ import TelegramUniversalVideoContent
 
 private final class PrefetchMediaContext {
     let fetchDisposable = MetaDisposable()
-    
-    init() {
+    let resource: MediaResource
+    let isFull: Bool
+
+    init(resource: MediaResource, isFull: Bool) {
+        self.resource = resource
+        self.isFull = isFull
     }
 }
 
@@ -98,36 +102,37 @@ final class InChatPrefetchManager {
                 }
             }
             
-            if case .none = automaticDownload {
-                continue
-            }
             guard let resource = mediaResource else {
                 continue
             }
-            
-            validIds.insert(id)
-            let context: PrefetchMediaContext
-            if let current = self.contexts[id] {
-                context = current
+            let isFull: Bool
+            if case .full = automaticDownload {
+                isFull = true
+            } else if case .prefetch = automaticDownload, message.id.peerId.namespace != Namespaces.Peer.SecretChat, let file = media as? TelegramMediaFile, file.size != nil {
+                isFull = false
             } else {
-                context = PrefetchMediaContext()
-                self.contexts[id] = context
-                
-                let priority: FetchManagerPriority = .foregroundPrefetch(direction: self.directionIsToLater ? .toLater : .toEarlier, localOrder: message.index)
-                
-                if case .full = automaticDownload {
-                    if let image = media as? TelegramMediaImage {
-                        context.fetchDisposable.set(messageMediaImageInteractiveFetched(fetchManager: self.context.fetchManager, messageId: message.id, messageReference: MessageReference(message), image: image, resource: resource, userInitiated: false, priority: priority, storeToDownloadsPeerId: nil).startStrict())
-                    } else if let _ = media as? TelegramMediaWebFile {
-                        //strongSelf.fetchDisposable.set(chatMessageWebFileInteractiveFetched(account: context.account, image: image).startStrict())
-                    } else if let file = media as? TelegramMediaFile {
-                        let fetchSignal = messageMediaFileInteractiveFetched(fetchManager: self.context.fetchManager, messageId: message.id, messageReference: MessageReference(message), file: file, userInitiated: false, priority: priority)
-                        context.fetchDisposable.set(fetchSignal.startStrict())
-                    }
-                } else if case .prefetch = automaticDownload, message.id.peerId.namespace != Namespaces.Peer.SecretChat {
-                    if let file = media as? TelegramMediaFile, let _ = file.size {
-                        context.fetchDisposable.set(preloadVideoResource(postbox: self.context.account.postbox, userLocation: .peer(message.id.peerId), userContentType: MediaResourceUserContentType(file: file), resourceReference: FileMediaReference.message(message: MessageReference(message), media: file).resourceReference(file.resource), duration: 4.0).startStrict())
-                    }
+                continue
+            }
+
+            validIds.insert(id)
+            // The same media can require a different fetch after a network or settings change.
+            if let current = self.contexts[id] {
+                if current.isFull == isFull && current.resource.id == resource.id {
+                    continue
+                }
+                current.fetchDisposable.dispose()
+            }
+            let context = PrefetchMediaContext(resource: resource, isFull: isFull)
+            self.contexts[id] = context
+            let priority: FetchManagerPriority = .foregroundPrefetch(direction: self.directionIsToLater ? .toLater : .toEarlier, localOrder: message.index)
+            if let image = media as? TelegramMediaImage {
+                context.fetchDisposable.set(messageMediaImageInteractiveFetched(fetchManager: self.context.fetchManager, messageId: message.id, messageReference: MessageReference(message), image: image, resource: resource, userInitiated: false, priority: priority, storeToDownloadsPeerId: nil).startStrict())
+            } else if let file = media as? TelegramMediaFile {
+                if isFull {
+                    let fetchSignal = messageMediaFileInteractiveFetched(fetchManager: self.context.fetchManager, messageId: message.id, messageReference: MessageReference(message), file: file, userInitiated: false, priority: priority)
+                    context.fetchDisposable.set(fetchSignal.startStrict())
+                } else {
+                    context.fetchDisposable.set(preloadVideoResource(postbox: self.context.account.postbox, userLocation: .peer(message.id.peerId), userContentType: MediaResourceUserContentType(file: file), resourceReference: FileMediaReference.message(message: MessageReference(message), media: file).resourceReference(file.resource), duration: 4.0).startStrict())
                 }
             }
         }

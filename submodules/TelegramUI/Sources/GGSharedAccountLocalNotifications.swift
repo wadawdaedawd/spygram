@@ -4,6 +4,53 @@ import SwiftSignalKit
 import TelegramCore
 import AccountContext
 
+private struct GGNotificationChannel: Hashable {
+    let peerId: EnginePeer.Id
+    let threadId: Int64?
+}
+
+typealias GGNotificationBatch<Group> = [([EngineRawMessage], Group, Bool, EngineMessageHistoryThreadData?)]
+
+// Process every batch in order. A newer event must not cancel a pending chat lookup.
+func ggCheckedNotificationBatch<Group>(_ batch: GGNotificationBatch<Group>, engine: TelegramEngine, forLocalDelivery: Bool) -> Signal<GGNotificationBatch<Group>, NoError> {
+    guard !batch.isEmpty else {
+        return .complete()
+    }
+    let candidates: GGNotificationBatch<Group>
+    if forLocalDelivery {
+        // Keep the last eligible group in each chat/topic, preserving delivery order.
+        var seen = Set<GGNotificationChannel>()
+        candidates = batch.reversed().filter { item in
+            guard item.2, let message = item.0.first else {
+                return false
+            }
+            return seen.insert(GGNotificationChannel(peerId: message.id.peerId, threadId: message.threadId)).inserted
+        }.reversed()
+    } else {
+        // In-app sound and banner handling also needs the notify flag on the last item.
+        candidates = batch
+    }
+    var peerIds = Set<EnginePeer.Id>()
+    let indices = candidates.compactMap { item -> TelegramEngine.EngineData.Item.Messages.ChatListIndex? in
+        guard let peerId = item.0.first?.id.peerId, peerIds.insert(peerId).inserted else {
+            return nil
+        }
+        return TelegramEngine.EngineData.Item.Messages.ChatListIndex(id: peerId)
+    }
+    guard !indices.isEmpty else {
+        return .complete()
+    }
+    return engine.data.get(EngineDataMap(indices))
+    |> map { chatListIndexMap in
+        return candidates.filter { item in
+            guard let message = item.0.first, let index = chatListIndexMap[message.id.peerId] else {
+                return false
+            }
+            return index != nil
+        }
+    }
+}
+
 /// GHOST: posts local notifications for every logged-in account, not only the one on screen.
 /// The primary account still owns the in-app banners while the app is active; this observer
 /// posts a system notification only for the other accounts in that state, and for every
@@ -54,40 +101,14 @@ final class GGSharedAccountLocalNotifications {
     private func subscribe(context: AccountContext) -> Disposable {
         let engine = context.engine
         return (context.account.stateManager.notificationMessages
-        |> mapToSignal { messageList in
-            return engine.data.get(EngineDataMap(
-                messageList.compactMap { item -> TelegramEngine.EngineData.Item.Messages.ChatListIndex? in
-                    if let message = item.0.first {
-                        return TelegramEngine.EngineData.Item.Messages.ChatListIndex(id: message.id.peerId)
-                    } else {
-                        return nil
-                    }
-                }
-            ))
-            |> map { chatListIndexMap in
-                return messageList.filter { item in
-                    guard let message = item.0.first else {
-                        return false
-                    }
-                    if let maybeChatListIndex = chatListIndexMap[message.id.peerId], maybeChatListIndex != nil {
-                        return true
-                    } else {
-                        return false
-                    }
-                }
-            }
+        |> mapToQueue { messageList in
+            return ggCheckedNotificationBatch(messageList, engine: engine, forLocalDelivery: true)
         }
         |> deliverOn(Queue.mainQueue())).start(next: { [weak self] messageList in
             guard let self, GGLocalNotifications.isEnabled else {
                 return
             }
-            if messageList.isEmpty {
-                return
-            }
-            guard let (messages, _, notify, threadData) = messageList.last else {
-                return
-            }
-            if !notify {
+            guard !messageList.isEmpty else {
                 return
             }
             if UIApplication.shared.applicationState == .active {
@@ -96,7 +117,9 @@ final class GGSharedAccountLocalNotifications {
                 }
             }
             let presentationData = self.sharedContext.currentPresentationData.with { $0 }
-            GGLocalNotifications.present(accountContext: context, presentationData: presentationData, messages: messages, threadData: threadData)
+            for (messages, _, _, threadData) in messageList {
+                GGLocalNotifications.present(accountContext: context, presentationData: presentationData, messages: messages, threadData: threadData)
+            }
         })
     }
 }

@@ -9,6 +9,12 @@ public extension DeviceMetrics {
         if case .iPhoneDuo = self {
             return false
         }
+        // On a real unfolded iPhone Duo a display can report a size that does not match the
+        // profile table (e.g. the inner 669x951 window), yielding .unknown. The model identifier
+        // is authoritative: a Duo never presents floating panels.
+        if DeviceMetrics.hasMultipleDisplays {
+            return false
+        }
         return true
     }
 }

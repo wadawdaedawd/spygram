@@ -97,7 +97,7 @@ enum GGAppearanceMenu {
             id: GGAppearanceMenu.fontTab,
             parent: .tab(tab),
             title: { GGStrings.Appearance.Font.title },
-            topView: GGMenuTopView(content: .emoji("🔤"), text: { GGStrings.Appearance.Font.info }),
+            topView: GGMenuTopView(content: .icon(.bundle("Chat/Context Menu/FormatText")), text: { GGStrings.Appearance.Font.info }),
             searchKeywords: { [GGStrings.Appearance.Font.keywords] }
         ), linkIn: .main(of: tab), order: 100, subtitle: { GGStrings.Appearance.Font.subtitle }, icon: .bundle("Chat/Context Menu/FormatText"), label: { _ in
             return GGFonts.selectedDisplayName

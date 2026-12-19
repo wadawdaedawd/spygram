@@ -335,10 +335,13 @@ public struct GGMenuSegment {
     }
 }
 
-/// Header of a sub-screen: an emoji or a bundled animated sticker over a short text.
+/// Header of a sub-screen: a quiet line glyph, an emoji or a bundled animated sticker over a
+/// short text.
 public struct GGMenuTopView {
     public enum Content: Equatable {
         case emoji(String)
+        /// A menu line glyph (24 pt, plain, no tile or glow: the same one the tab's row shows).
+        case icon(GGMenuIcon)
         /// Name of a bundled `.tgs` (as `AnimatedStickerNodeLocalFileSource(name:)` expects).
         case animation(String)
         /// Name of a bundled image (as `UIImage(bundleImageName:)` expects).

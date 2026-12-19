@@ -190,7 +190,7 @@ enum GGGhostMenu {
                 id: .ghostActivities,
                 parent: .category(.privacy),
                 title: { GGStrings.GhostMode.Menu.activities },
-                topView: GGMenuTopView(content: .emoji("✍️"), text: { GGStrings.GhostMode.Menu.activitiesInfo }),
+                topView: GGMenuTopView(content: .icon(.bundle("Chat/Context Menu/Edit")), text: { GGStrings.GhostMode.Menu.activitiesInfo }),
                 searchKeywords: { [GGStrings.GhostMode.Menu.keywordTyping] }
             ),
             linkIn: .privacyGhostMode,

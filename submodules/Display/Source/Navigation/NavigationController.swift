@@ -1005,13 +1005,16 @@ open class NavigationController: UINavigationController, ContainableController, 
         layout.additionalInsets.left = max(layout.intrinsicInsets.left, additionalSideInsets.left)
         layout.additionalInsets.right = max(layout.intrinsicInsets.right, additionalSideInsets.right)
         
-        if case .flat = navigationLayout.root, let minimizedContainer = self.minimizedContainer {
+        if let minimizedContainer = self.minimizedContainer {
             if minimizedContainer.supernode !== self.displayNode {
-                if let rootContainer = self.rootContainer, case let .flat(flatContainer) = rootContainer {
-                    if let rootModalFrame = self.rootModalFrame {
-                        self.displayNode.insertSubnode(minimizedContainer, aboveSubnode: rootModalFrame)
-                    } else {
+                if let rootModalFrame = self.rootModalFrame {
+                    self.displayNode.insertSubnode(minimizedContainer, aboveSubnode: rootModalFrame)
+                } else if let rootContainer = self.rootContainer {
+                    switch rootContainer {
+                    case let .flat(flatContainer):
                         self.displayNode.insertSubnode(minimizedContainer, aboveSubnode: flatContainer)
+                    case let .split(splitContainer):
+                        self.displayNode.insertSubnode(minimizedContainer, aboveSubnode: splitContainer)
                     }
                 } else {
                     self.displayNode.insertSubnode(minimizedContainer, at: 0)
@@ -1116,23 +1119,20 @@ open class NavigationController: UINavigationController, ContainableController, 
                     } else {
                         splitContainer.canHaveKeyboardFocus = false
                     }
-                    splitContainer.frame = CGRect(origin: CGPoint(), size: layout.size)
-                    splitContainer.update(layout: layout, masterControllers: masterControllers, detailControllers: detailControllers, detailsPlaceholderNode: self.detailsPlaceholderNode, transition: .immediate)
+                    let updatedLayout = layout.withUpdatedSize(updatedSize).withUpdatedIntrinsicInsets(updatedIntrinsicInsets)
+                    splitContainer.frame = CGRect(origin: CGPoint(), size: updatedSize)
+                    splitContainer.update(layout: updatedLayout, masterControllers: masterControllers, detailControllers: detailControllers, detailsPlaceholderNode: self.detailsPlaceholderNode, transition: .immediate)
                     flatContainer.statusBarStyleUpdated = nil
                     flatContainer.removeFromSupernode()
-                    
-                    if let minimizedContainer = self.minimizedContainer {
-                        minimizedContainer.removeFromSupernode()
-                        self.minimizedContainer = nil
-                    }
                 case let .split(splitContainer):
                     if previousModalContainer == nil {
                         splitContainer.canHaveKeyboardFocus = true
                     } else {
                         splitContainer.canHaveKeyboardFocus = false
                     }
-                    transition.updateFrame(node: splitContainer, frame: CGRect(origin: CGPoint(), size: layout.size))
-                    splitContainer.update(layout: layout, masterControllers: masterControllers, detailControllers: detailControllers, detailsPlaceholderNode: self.detailsPlaceholderNode, transition: transition)
+                    let updatedLayout = layout.withUpdatedSize(updatedSize).withUpdatedIntrinsicInsets(updatedIntrinsicInsets)
+                    transition.updateFrame(node: splitContainer, frame: CGRect(origin: CGPoint(), size: updatedSize))
+                    splitContainer.update(layout: updatedLayout, masterControllers: masterControllers, detailControllers: detailControllers, detailsPlaceholderNode: self.detailsPlaceholderNode, transition: transition)
                 }
             } else {
                 let splitContainer = NavigationSplitContainer(theme: self.theme, controllerRemoved: { [weak self] controller in
@@ -1149,8 +1149,9 @@ open class NavigationController: UINavigationController, ContainableController, 
                 } else {
                     splitContainer.canHaveKeyboardFocus = false
                 }
-                splitContainer.frame = CGRect(origin: CGPoint(), size: layout.size)
-                splitContainer.update(layout: layout, masterControllers: masterControllers, detailControllers: detailControllers, detailsPlaceholderNode: self.detailsPlaceholderNode, transition: .immediate)
+                let updatedLayout = layout.withUpdatedSize(updatedSize).withUpdatedIntrinsicInsets(updatedIntrinsicInsets)
+                splitContainer.frame = CGRect(origin: CGPoint(), size: updatedSize)
+                splitContainer.update(layout: updatedLayout, masterControllers: masterControllers, detailControllers: detailControllers, detailsPlaceholderNode: self.detailsPlaceholderNode, transition: .immediate)
             }
         }
         

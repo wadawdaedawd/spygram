@@ -71,7 +71,9 @@ func makeNavigationLayout(mode: NavigationControllerMode, layout: ContainerViewL
             case .regular:
                 requiresModal = true
                 beginsModal = true
-                isFlat = true
+                // A regular-width device without floating panels (iPhone Duo unfolded in landscape) shows the phone
+                // card, not a flat full-screen modal: keep it dismissible/minimizable with a swipe down.
+                isFlat = layout.presentsFloatingPanels
             }
         }
         if requiresModal {

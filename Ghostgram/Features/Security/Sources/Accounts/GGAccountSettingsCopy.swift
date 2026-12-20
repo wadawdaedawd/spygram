@@ -21,33 +21,9 @@ import GGFeaturesShared
 /// account is some other folder (the old client's secret-folder bug).
 enum GGAccountSettingsCopy {
     /// Account-scoped keys of `source` written into `target`. Returns how many values changed.
+    /// The logic lives in `GGSettingsStore` (the auto-copy on a fresh account uses the same path).
     static func copy(from source: GGAccountID, to target: GGAccountID) -> Int {
-        let data = GGSettingsStore.shared.exportData(accounts: [source])
-        guard var object = (try? JSONSerialization.jsonObject(with: data, options: [])) as? [String: Any] else {
-            return 0
-        }
-        object["global"] = [String: Any]()
-        object["appGroup"] = [String: Any]()
-        if var accounts = object["accounts"] as? [String: Any], var values = accounts[source.stringValue] as? [String: Any] {
-            for key in Array(values.keys) where GGAccountSettingsCopy.isAccountBound(key) {
-                values.removeValue(forKey: key)
-            }
-            accounts[source.stringValue] = values
-            object["accounts"] = accounts
-        }
-        guard let filtered = try? JSONSerialization.data(withJSONObject: object, options: []) else {
-            return 0
-        }
-        guard let diff = try? GGSettingsStore.shared.importPreview(filtered, accountMapping: [source: target]), !diff.isEmpty else {
-            return 0
-        }
-        GGSettingsStore.shared.applyImport(diff)
-        return diff.changes.count
-    }
-
-    private static func isAccountBound(_ key: String) -> Bool {
-        let lowercased = key.lowercased()
-        return lowercased.contains("folder")
+        return GGSettingsStore.shared.copyAccountSettings(from: source, to: target)
     }
 
     /// The menu action: pick the account to copy from, confirm, copy.

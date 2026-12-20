@@ -75,6 +75,7 @@ public final class GGSettingsStore {
             return
         }
         let isWritable = process?.isApp ?? true
+        let fileExisted = FileManager.default.fileExists(atPath: path)
         let file = GGSettingsFileState.load(path: path, account: id, isWritable: isWritable, createsIntermediateDirectories: false)
 
         let stored = self.lock.withLock { () -> [(GGAnySettingDescriptor, Data?)] in
@@ -93,6 +94,13 @@ public final class GGSettingsStore {
         }
         if process == .app {
             GGMigrations.runPendingAccountMigrations(for: id)
+        }
+        if isWritable && !fileExisted {
+            // A fresh account (no settings file yet): if another account was already set up here,
+            // the newcomer starts from the same settings right away.
+            if let source = self.autoCopySource(for: id) {
+                let _ = self.copyAccountSettings(from: source, to: id)
+            }
         }
         self.bumpRevision()
     }
@@ -345,6 +353,46 @@ public final class GGSettingsStore {
             }
         }
         self.flush()
+    }
+
+    /// Account-scoped settings of `source` written into `target` in one apply — the same path as
+    /// the manual «Настройки по аккаунтам» copy. Folder-bound keys stay out: folder ids belong to
+    /// an account, and the same id in another account is some other folder. Returns how many
+    /// values changed.
+    public func copyAccountSettings(from source: GGAccountID, to target: GGAccountID) -> Int {
+        let data = self.exportData(accounts: [source])
+        guard var object = (try? JSONSerialization.jsonObject(with: data, options: [])) as? [String: Any] else {
+            return 0
+        }
+        object["global"] = [String: Any]()
+        object["appGroup"] = [String: Any]()
+        if var accounts = object["accounts"] as? [String: Any], var values = accounts[source.stringValue] as? [String: Any] {
+            for key in Array(values.keys) where key.lowercased().contains("folder") {
+                values.removeValue(forKey: key)
+            }
+            accounts[source.stringValue] = values
+            object["accounts"] = accounts
+        }
+        guard let filtered = try? JSONSerialization.data(withJSONObject: object, options: []) else {
+            return 0
+        }
+        guard let diff = try? self.importPreview(filtered, accountMapping: [source: target]), !diff.isEmpty else {
+            return 0
+        }
+        self.applyImport(diff)
+        return diff.changes.count
+    }
+
+    /// The account a freshly logged-in account takes its settings from: the other account here
+    /// that actually has settings stored (values equal to defaults are never written). With
+    /// several, the earliest one — the account the user had first.
+    private func autoCopySource(for target: GGAccountID) -> GGAccountID? {
+        return self.lock.withLock {
+            for (id, file) in self.accountFiles.sorted(by: { $0.key < $1.key }) where id != target && !file.values.isEmpty {
+                return id
+            }
+            return nil
+        }
     }
 
     /// Every registered setting without `.noExport` back to its default, for the global scopes and

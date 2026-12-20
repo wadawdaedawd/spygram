@@ -302,6 +302,58 @@ final class GGSettingsStoreTests: XCTestCase {
         XCTAssertFalse(GGTestSettings.accountToggle.value(for: account))
     }
 
+    func testNewAccountGetsSettingsOfFirstAccount() {
+        let first = GGAccountID(rawValue: 10)
+        let second = GGAccountID(rawValue: 20)
+        let firstPath = self.directory.makeDirectory("telegram-data", "account-10")
+        let secondPath = self.directory.makeDirectory("telegram-data", "account-20")
+        GGSettingsStore.shared.registerAccount(first, basePath: firstPath)
+        GGTestSettings.accountToggle.set(true, for: first)
+        GGTestSettings.exceptions.set(["0:1"], for: first)
+        GGTestSettings.accountSecret.set("token", for: first)
+        GGSettingsStore.shared.flushSynchronously()
+
+        GGSettingsStore.shared.registerAccount(second, basePath: secondPath)
+        XCTAssertTrue(GGTestSettings.accountToggle.value(for: second))
+        XCTAssertEqual(GGTestSettings.exceptions.value(for: second), ["0:1"])
+        // .noExport stays out.
+        XCTAssertEqual(GGTestSettings.accountSecret.value(for: second), "")
+        GGSettingsStore.shared.flushSynchronously()
+        let secondFile = GGSettingsStore.accountFilePath(basePath: secondPath)
+        XCTAssertEqual(self.directory.storedValues(secondFile)?["test.accountToggle"] as? Bool, true)
+        // The first account is untouched.
+        XCTAssertTrue(GGTestSettings.accountToggle.value(for: first))
+    }
+
+    func testNewAccountWithEmptyFileStillGetsSettingsOfFirstAccount() {
+        let first = GGAccountID(rawValue: 10)
+        let second = GGAccountID(rawValue: 20)
+        let firstPath = self.directory.makeDirectory("telegram-data", "account-10")
+        let secondPath = self.directory.makeDirectory("telegram-data", "account-20")
+        GGSettingsStore.shared.registerAccount(first, basePath: firstPath)
+        GGTestSettings.accountToggle.set(true, for: first)
+        GGSettingsStore.shared.flushSynchronously()
+
+        self.directory.writeFile(GGSettingsStore.accountFilePath(basePath: secondPath), "{\"version\":1,\"values\":{}}")
+        GGSettingsStore.shared.registerAccount(second, basePath: secondPath)
+        XCTAssertTrue(GGTestSettings.accountToggle.value(for: second))
+    }
+
+    func testMarkerPreventsReseedingAResetAccount() {
+        let first = GGAccountID(rawValue: 10)
+        let second = GGAccountID(rawValue: 20)
+        let firstPath = self.directory.makeDirectory("telegram-data", "account-10")
+        let secondPath = self.directory.makeDirectory("telegram-data", "account-20")
+        GGSettingsStore.shared.registerAccount(first, basePath: firstPath)
+        GGTestSettings.accountToggle.set(true, for: first)
+        GGSettingsStore.shared.flushSynchronously()
+
+        // An account the user reset keeps its marker and no declared values.
+        self.directory.writeFile(GGSettingsStore.accountFilePath(basePath: secondPath), "{\"version\":1,\"values\":{\"ghostgram.autoCopied\":true}}")
+        GGSettingsStore.shared.registerAccount(second, basePath: secondPath)
+        XCTAssertFalse(GGTestSettings.accountToggle.value(for: second))
+    }
+
     func testRemovedAccountDirectoryIsNotRecreated() {
         let account = GGAccountID(rawValue: 5)
         let basePath = self.directory.makeDirectory("telegram-data", "account-5")

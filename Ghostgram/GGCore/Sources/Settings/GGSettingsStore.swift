@@ -75,7 +75,6 @@ public final class GGSettingsStore {
             return
         }
         let isWritable = process?.isApp ?? true
-        let fileExisted = FileManager.default.fileExists(atPath: path)
         let file = GGSettingsFileState.load(path: path, account: id, isWritable: isWritable, createsIntermediateDirectories: false)
 
         let stored = self.lock.withLock { () -> [(GGAnySettingDescriptor, Data?)] in
@@ -95,10 +94,15 @@ public final class GGSettingsStore {
         if process == .app {
             GGMigrations.runPendingAccountMigrations(for: id)
         }
-        if isWritable && !fileExisted {
-            // A fresh account (no settings file yet): if another account was already set up here,
-            // the newcomer starts from the same settings right away.
+        if isWritable && file.values.isEmpty {
+            // A fresh account (missing or empty settings file): if another account was already set
+            // up here, the newcomer starts from the same settings right away. The marker stays in
+            // the file so an account the user deliberately reset is not seeded again on next launch.
             if let source = self.autoCopySource(for: id) {
+                self.lock.withLock {
+                    file.values[GGSettingsStore.autoCopyMarkerKey] = Data("true".utf8)
+                    file.dirtyKeys.insert(GGSettingsStore.autoCopyMarkerKey)
+                }
                 let _ = self.copyAccountSettings(from: source, to: id)
             }
         }
@@ -388,8 +392,15 @@ public final class GGSettingsStore {
     /// several, the earliest one — the account the user had first.
     private func autoCopySource(for target: GGAccountID) -> GGAccountID? {
         return self.lock.withLock {
-            for (id, file) in self.accountFiles.sorted(by: { $0.key < $1.key }) where id != target && !file.values.isEmpty {
-                return id
+            for (id, file) in self.accountFiles.sorted(by: { $0.key < $1.key }) where id != target {
+                // Only an account with real declared settings can seed a newcomer; a marker-only
+                // file (an account the user reset) must not.
+                let hasValues = file.values.keys.contains { key in
+                    return key != GGSettingsStore.autoCopyMarkerKey && self.descriptorsByKey[key]?.storageKind == .account
+                }
+                if hasValues {
+                    return id
+                }
             }
             return nil
         }
@@ -420,6 +431,10 @@ public final class GGSettingsStore {
 
     static let exportFormat = "ghostgram.settings"
     static let exportVersion = 1
+
+    /// Marks an account file that already went through the initial seed from the first account.
+    /// Stored as an undeclared key so it survives load/serialize and never reaches export.
+    static let autoCopyMarkerKey = "ghostgram.autoCopied"
 
     static func accountFilePath(basePath: String) -> String {
         let directory = (basePath as NSString).appendingPathComponent("ghostgram")

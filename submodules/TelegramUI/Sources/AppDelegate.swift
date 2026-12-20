@@ -1554,11 +1554,10 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
                     }
                     self.mainWindow.topLevelOverlayControllers = [context.sharedApplicationContext.overlayMediaController, context.notificationController]
                     (context.context.sharedContext as? SharedAccountContextImpl)?.notificationController = context.notificationController
-                    var authorizeNotifications = true
-                    if #available(iOS 10.0, *) {
-                        authorizeNotifications = false
-                    }
-                    self.registerForNotifications(context: context.context, authorize: authorizeNotifications)
+                    // GHOST: always request notification authorization on the first authorized launch.
+                    // Upstream relies on the remote-config driven permissions flow on iOS 10+, which can
+                    // leave a fresh install at .notDetermined: no prompt, no categories, no local alerts.
+                    self.registerForNotifications(context: context.context, authorize: true)
                     
                     self.resetIntentsIfNeeded(context: context.context)
                     self.crashReportPromptDisposable.set(setupCrashReportPrompt(context: context.context, isInternalBuild: buildConfig.isInternalBuild, navigationController: context.rootController, present: { [weak appDelegate = self, weak applicationContext = context] controller in

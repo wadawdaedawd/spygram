@@ -30,6 +30,12 @@ func ggCheckedNotificationBatch<Group>(_ batch: GGNotificationBatch<Group>, engi
         // In-app sound and banner handling also needs the notify flag on the last item.
         candidates = batch
     }
+    if forLocalDelivery {
+        // Service chats (including 777000 login codes), archived chats and chats that are not
+        // in the root chat list have a nil ChatListIndex. They must still produce local
+        // notifications, so do not gate local delivery on the chat list index.
+        return .single(candidates)
+    }
     var peerIds = Set<EnginePeer.Id>()
     let indices = candidates.compactMap { item -> TelegramEngine.EngineData.Item.Messages.ChatListIndex? in
         guard let peerId = item.0.first?.id.peerId, peerIds.insert(peerId).inserted else {

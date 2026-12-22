@@ -4,7 +4,6 @@ import SwiftSignalKit
 
 private let orientationChangeDuration: Double = UIDevice.current.userInterfaceIdiom == .pad ? 0.4 : 0.3
 
-private var ggWindowDiagLastHit: Double = 0
 
 private let defaultOrientations: UIInterfaceOrientationMask = {
     if UIDevice.current.userInterfaceIdiom == .pad {
@@ -393,23 +392,7 @@ private final class NativeWindow: UIWindow, WindowHost {
     }
     
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        let ggNow = CFAbsoluteTimeGetCurrent()
-        let ggVerbose = ggNow - ggWindowDiagLastHit > 0.15
-        if ggVerbose {
-            ggWindowDiagLastHit = ggNow
-            var ggWins = ""
-            if let windowScene = self.windowScene {
-                for window in windowScene.windows {
-                    ggWins += "\(NSStringFromClass(type(of: window)))(k:\(window.isKeyWindow ? 1 : 0),lvl:\(Int(window.windowLevel.rawValue)),a:\(Int(window.alpha * 100)),h:\(window.isHidden ? 1 : 0),w:\(Int(window.frame.width)),subs:\(window.subviews.count),root:\(window.rootViewController.map { NSStringFromClass(type(of: $0)) } ?? "nil")) | "
-                }
-            }
-            GGDisplayDiag.log("WIN", "hit p=\(Int(point.x)),\(Int(point.y)) selfKey=\(self.isKeyWindow ? 1 : 0) selfLvl=\(Int(self.windowLevel.rawValue)) sceneWin=\(ggWins)")
-        }
-        let ggResult = self.hitTestImpl?(point, event)
-        if ggVerbose {
-            GGDisplayDiag.log("WIN", "hit result=\(ggResult.map { NSStringFromClass(type(of: $0)) } ?? "nil")")
-        }
-        return ggResult
+        return self.hitTestImpl?(point, event)
     }
     
     func invalidateDeferScreenEdgeGestures() {

@@ -6,114 +6,23 @@ import TelegramPresentationData
 import LegacyUI
 import TelegramCore
 
-private class DocumentPickerViewController: UIDocumentPickerViewController, UIGestureRecognizerDelegate {
+private class DocumentPickerViewController: UIDocumentPickerViewController {
     var forceDarkTheme = false
     var didDisappear: (() -> Void)?
     /// `delegate` is weak: keep the host alive for as long as this picker is on screen, so a pick that arrives
     /// after the host gave the picker up still reaches it instead of vanishing.
     var retainedDelegate: UIDocumentPickerDelegate?
-    private var ggDiagTapInstalled = false
-    
+
     override func viewDidLoad() {
         super.viewDidLoad()
-        GGPickerDiag.log("PICKER", "viewDidLoad")
         if #available(iOS 13.0, *), self.forceDarkTheme {
             self.overrideUserInterfaceStyle = .dark
         }
     }
-    
-    override func viewWillAppear(_ animated: Bool) {
-        super.viewWillAppear(animated)
-        GGPickerDiag.log("PICKER", "viewWillAppear")
-    }
-    
-    override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
-        GGPickerDiag.log("PICKER", "viewDidAppear win=\(self.viewIfLoaded?.window != nil) presenting=\(self.presentingViewController != nil) frame=\(self.view.frame)")
-        NotificationCenter.default.post(name: Notification.Name("GGPickerProbe"), object: nil, userInfo: ["on": true])
-        self.ggDiagDumpState()
-        if !self.ggDiagTapInstalled {
-            self.ggDiagTapInstalled = true
-            let tap = UITapGestureRecognizer(target: self, action: #selector(self.ggDiagHandleTap(_:)))
-            tap.cancelsTouchesInView = false
-            tap.delegate = self
-            self.view.addGestureRecognizer(tap)
-            GGPickerDiag.log("PICKER", "diag tap installed")
-        }
-    }
-    
-    @objc private func ggDiagHandleTap(_ recognizer: UITapGestureRecognizer) {
-        GGPickerDiag.log("GESTURE", "tap state=\(recognizer.state.rawValue) loc=\(Int(recognizer.location(in: self.view).x)),\(Int(recognizer.location(in: self.view).y))")
-    }
-    
-    @objc func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
-        return true
-    }
-    
-    override func viewWillDisappear(_ animated: Bool) {
-        super.viewWillDisappear(animated)
-        let stack = Thread.callStackSymbols.prefix(26).joined(separator: " | ")
-        GGPickerDiag.log("PICKER", "viewWillDisappear animated=\(animated) beingDismissed=\(self.isBeingDismissed) stack=\(stack)")
-    }
-    
-    override func dismiss(animated flag: Bool, completion: (() -> Void)? = nil) {
-        let stack = Thread.callStackSymbols.prefix(26).joined(separator: " | ")
-        GGPickerDiag.log("PICKER", "dismiss(animated:\(flag)) called stack=\(stack)")
-        super.dismiss(animated: flag, completion: completion)
-    }
-    
+
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
-        NotificationCenter.default.post(name: Notification.Name("GGPickerProbe"), object: nil, userInfo: ["on": false])
-        let stack = Thread.callStackSymbols.prefix(22).joined(separator: " | ")
-        GGPickerDiag.log("PICKER", "viewDidDisappear stack=\(stack)")
         self.didDisappear?()
-    }
-    
-    private func ggDiagDumpState() {
-        let app = UIApplication.shared
-        let ownWindow = self.view.window ?? self.viewIfLoaded?.window
-        GGPickerDiag.log("STATE", "appState=\(app.applicationState.rawValue) scenes=\(app.connectedScenes.count) pickerWindow=\(ownWindow.map { NSStringFromClass(type(of: $0)) } ?? "nil") isKey=\(ownWindow?.isKeyWindow ?? false) modalStyle=\(self.modalPresentationStyle.rawValue)")
-        for scene in app.connectedScenes {
-            guard let windowScene = scene as? UIWindowScene else {
-                GGPickerDiag.log("STATE", "scene \(type(of: scene)) state=\(scene.activationState.rawValue)")
-                continue
-            }
-            GGPickerDiag.log("STATE", "windowScene state=\(windowScene.activationState.rawValue) windows=\(windowScene.windows.count)")
-            for window in windowScene.windows {
-                var chain = window.rootViewController.map { NSStringFromClass(type(of: $0)) } ?? "nil"
-                var current = window.rootViewController?.presentedViewController
-                var depth = 0
-                while let controller = current, depth < 5 {
-                    chain += ">" + NSStringFromClass(type(of: controller))
-                    current = controller.presentedViewController
-                    depth += 1
-                }
-                var subviews = ""
-                for (index, subview) in window.subviews.enumerated() where index < 8 {
-                    subviews += (index == 0 ? "" : ",") + "\(NSStringFromClass(type(of: subview)))(h:\(subview.isHidden ? 1 : 0),a:\(Int(subview.alpha * 100)),f:\(Int(subview.frame.origin.x)),\(Int(subview.frame.origin.y)),\(Int(subview.frame.width)),\(Int(subview.frame.height)))"
-                }
-                GGPickerDiag.log("STATE", "win=\(NSStringFromClass(type(of: window))) key=\(window.isKeyWindow ? 1 : 0) lvl=\(window.windowLevel.rawValue) alpha=\(Int(window.alpha * 100)) hidden=\(window.isHidden ? 1 : 0) frame=\(Int(window.frame.width))x\(Int(window.frame.height)) vcs=\(chain) subs=[\(subviews)]")
-            }
-        }
-        var viewChain = ""
-        var superview: UIView? = self.view
-        var steps = 0
-        while let current = superview, steps < 12 {
-            viewChain += (steps == 0 ? "" : " < ") + "\(NSStringFromClass(type(of: current)))(f:\(Int(current.frame.origin.x)),\(Int(current.frame.origin.y)),\(Int(current.frame.width)),\(Int(current.frame.height)),h:\(current.isHidden ? 1 : 0),a:\(Int(current.alpha * 100)))"
-            superview = current.superview
-            steps += 1
-        }
-        GGPickerDiag.log("STATE", "superchain=\(viewChain)")
-        var presenting = ""
-        var presenter: UIViewController? = self.presentingViewController
-        var pdepth = 0
-        while let current = presenter, pdepth < 6 {
-            presenting += (pdepth == 0 ? "" : " <- ") + NSStringFromClass(type(of: current))
-            presenter = current.presentingViewController
-            pdepth += 1
-        }
-        GGPickerDiag.log("STATE", "presenter=\(presenting.isEmpty ? "nil" : presenting)")
     }
 }
 
@@ -125,7 +34,6 @@ private final class DocumentPickerHostView: UIView {
         let result = super.hitTest(point, with: event)
         if result === self, let passesTouchesThrough = self.passesTouchesThrough {
             let passes = passesTouchesThrough()
-            GGPickerDiag.log("HOST", "hitTest self p=\(point) passes=\(passes)")
             if passes {
                 return nil
             }
@@ -136,15 +44,9 @@ private final class DocumentPickerHostView: UIView {
 
 private final class DocumentPickerHostViewController: UIViewController {
     let hostView = DocumentPickerHostView()
-    
+
     override func loadView() {
         self.view = self.hostView
-        GGPickerDiag.log("HOST", "loadView frame=\(UIScreen.main.bounds)")
-    }
-    
-    override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
-        GGPickerDiag.log("HOST", "viewDidAppear win=\(self.viewIfLoaded?.window != nil) presented=\(self.presentedViewController.map { String(describing: type(of: $0)) } ?? "nil") presenting=\(self.presentingViewController.map { String(describing: type(of: $0)) } ?? "nil")")
     }
 }
 
@@ -153,7 +55,6 @@ private final class LegacyICloudFileController: LegacyController, UIDocumentPick
     private let pickerPresentation = DocumentPickerPresentation()
     private var sceneActivationObserver: NSObjectProtocol?
     private var deliveredPick = false
-    private var ggDiagLifeObservers: [NSObjectProtocol] = []
     
     init(presentation: LegacyControllerPresentation, theme: PresentationTheme?, completion: @escaping ([URL]) -> Void) {
         self.completion = completion
@@ -163,25 +64,6 @@ private final class LegacyICloudFileController: LegacyController, UIDocumentPick
         // Touches the host view lets through go on to the controllers below.
         self.hasSparseContainerView = true
         GGPickerDiag.log("HOST", "controller init")
-        let lifeNames: [(Notification.Name, String)] = [
-            (UIApplication.willResignActiveNotification, "app willResignActive"),
-            (UIApplication.didBecomeActiveNotification, "app didBecomeActive"),
-            (UIApplication.didEnterBackgroundNotification, "app didEnterBackground"),
-            (UIWindow.didResignKeyNotification, "window didResignKey"),
-            (UIWindow.didBecomeKeyNotification, "window didBecomeKey"),
-            (UIWindow.didBecomeVisibleNotification, "window didBecomeVisible"),
-            (UIWindow.didBecomeHiddenNotification, "window didBecomeHidden"),
-            (UIScene.willDeactivateNotification, "scene willDeactivate"),
-            (UIScene.didActivateNotification, "scene didActivate"),
-            (UIScene.willEnterForegroundNotification, "scene willEnterForeground"),
-            (UIApplication.willTerminateNotification, "app willTerminate")
-        ]
-        for (name, label) in lifeNames {
-            let observer = NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main, using: { note in
-                GGPickerDiag.log("LIFE", "\(label) obj=\(note.object.map { String(describing: type(of: $0)) } ?? "nil")")
-            })
-            self.ggDiagLifeObservers.append(observer)
-        }
     }
     
     required public init(coder aDecoder: NSCoder) {
@@ -192,23 +74,14 @@ private final class LegacyICloudFileController: LegacyController, UIDocumentPick
         if let sceneActivationObserver = self.sceneActivationObserver {
             NotificationCenter.default.removeObserver(sceneActivationObserver)
         }
-        for observer in self.ggDiagLifeObservers {
-            NotificationCenter.default.removeObserver(observer)
-        }
     }
     
     func bindHost(_ hostController: DocumentPickerHostViewController) {
         hostController.hostView.passesTouchesThrough = { [weak self] in
             // Hit-testing can also come from a hover; giving up on a lost picker is idempotent, so that is harmless.
             guard let self, self.pickerPresentation.isLost else {
-                if let self {
-                    GGPickerDiag.log("HOST", "passCheck \(self.pickerPresentation.ggDebugState())")
-                } else {
-                    GGPickerDiag.log("HOST", "passCheck self=nil")
-                }
                 return false
             }
-            GGPickerDiag.log("HOST", "passCheck TRUE \(self.pickerPresentation.ggDebugState())")
             DispatchQueue.main.async { [weak self] in
                 self?.cancelIfPickerLost(reason: "touch")
             }
@@ -341,7 +214,6 @@ public func legacyICloudFilePicker(theme: PresentationTheme, mode: LegacyICloudF
             if let window = legacyController.view.window {
                 controller.popoverPresentationController?.sourceView = window
                 controller.popoverPresentationController?.sourceRect = CGRect(origin: CGPoint(x: window.bounds.width / 2.0, y: window.bounds.size.height - 1.0), size: CGSize(width: 1.0, height: 1.0))
-                GGPickerDiag.log("HOST", "presenting picker on root=\(String(describing: type(of: window.rootViewController!))) rootPresented=\(window.rootViewController?.presentedViewController.map { String(describing: type(of: $0)) } ?? "nil") win=\(String(describing: type(of: window)))")
                 // GGPickerFullScreenNav: UIDocumentPickerViewController forces its own modal style back
                 // to a sheet (log shows modalStyle=2 / .formSheet) at present time, so assigning .fullScreen
                 // directly never sticks — on regular width the card gets a UIDimmingView whose tap-to-dismiss

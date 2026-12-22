@@ -125,6 +125,9 @@ func ggMenuSearchIndex(menuContext: GGMenuContext) -> [GGMenuSearchEntry] {
                     let title = row.title()
                     result.append(GGMenuSearchEntry(id: row.id, title: title, path: path, keywords: ggRowKeywords(row), icon: row.icon, target: screen, focusRowId: row.id))
                     for child in children {
+                        if !ggMenuGuestAllowsRow(child) {
+                            continue
+                        }
                         if let isVisible = child.isVisible, !isVisible(menuContext) {
                             continue
                         }

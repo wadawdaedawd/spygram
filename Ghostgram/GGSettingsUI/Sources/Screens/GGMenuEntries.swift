@@ -74,7 +74,7 @@ struct GGMenuGroupChildPayload: Equatable {
 
 /// Only what an item draws: ItemList updates a row exactly when this changes.
 enum GGMenuEntryPayload: Equatable {
-    case header(title: String, version: String)
+    case header(title: String, version: String, detail: String?)
     case topView(content: GGMenuTopView.Content, text: String)
     case search(text: String, placeholder: String)
     case sectionHeader(String)
@@ -128,8 +128,8 @@ struct GGMenuEntry: ItemListNodeEntry {
         let entryId = self.id
         let tag = self.tag
         switch self.payload {
-        case let .header(title, version):
-            return GGHeaderItem(theme: theme, fontSize: presentationData.fontSize, title: title, version: version, sectionId: self.section)
+        case let .header(title, version, detail):
+            return GGHeaderItem(theme: theme, fontSize: presentationData.fontSize, title: title, version: version, detail: detail, sectionId: self.section)
         case let .topView(content, text):
             return GGTopViewItem(context: self.menuContext.context, theme: theme, content: content, text: text, sectionId: self.section)
         case let .search(text, placeholder):

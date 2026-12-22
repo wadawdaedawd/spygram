@@ -43,17 +43,17 @@ extension GGMenuCategory {
     public var icon: GGMenuIcon {
         switch self {
         case .privacy:
-            return .ghost
+            return .system("hand.raised")
         case .messages:
-            return .bundle("Chat/Context Menu/Message")
+            return .system("bubble.left")
         case .media:
-            return .bundle("Chat/Context Menu/Image")
+            return .system("photo")
         case .appearance:
-            return .bundle("Chat/Context Menu/Customize")
+            return .system("paintbrush")
         case .security:
-            return .bundle("Chat/Context Menu/Lock")
+            return .system("lock.shield")
         case .more:
-            return .bundle("Chat/Context Menu/More")
+            return .system("ellipsis")
         }
     }
 }

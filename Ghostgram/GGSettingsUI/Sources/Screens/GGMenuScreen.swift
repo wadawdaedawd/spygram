@@ -104,12 +104,12 @@ final class GGMenuScreenArguments {
     }
 }
 
-/// The project's public chats: shown on the root and in «О приложении». There is one public
-/// channel now, so every row points at the same `@spygramapp`; each keeps its own label.
+/// The project's public chats: shown on the root and in «О приложении». Channel, chat and
+/// forum each resolve to their own public handle.
 let ggMenuLinks: [(id: String, url: String, username: String, icon: GGMenuIcon)] = [
-    (id: "channel", url: "https://t.me/spygramapp", username: "@spygramapp", icon: .bundle("GGSettingsUI/SpygramChannelMark")),
-    (id: "chat", url: "https://t.me/spygramapp", username: "@spygramapp", icon: .bundle("GGSettingsUI/SpygramChannelMark")),
-    (id: "forum", url: "https://t.me/spygramapp", username: "@spygramapp", icon: .bundle("GGSettingsUI/SpygramChannelMark"))
+    (id: "channel", url: "https://t.me/spygramapp", username: "@spygramapp", icon: .system("megaphone")),
+    (id: "chat", url: "https://t.me/spygramappchat", username: "@spygramappchat", icon: .system("bubble.left.and.bubble.right")),
+    (id: "forum", url: "https://t.me/spygramforuma", username: "@spygramforuma", icon: .system("text.bubble"))
 ]
 
 func ggMenuLinkTitle(_ id: String) -> String {
@@ -509,8 +509,25 @@ private func ggBuildMenuEntries(screen: GGMenuScreenID, tab: GGMenuTabDescriptor
 }
 
 private func ggBuildRootEntries(menuContext: GGMenuContext, state: GGMenuScreenState, result: inout GGMenuBuildResult) {
+    var ghostDetailParts: [String] = []
+    if let ghostRow = GGMenuStorage.shared.rowsById["ghostMode.group"], case let .expandableGroup(master, children) = ghostRow.kind {
+        if master.value(in: menuContext) {
+            let childPayloads = ggMenuGroupChildPayloads(children, menuContext: menuContext)
+            if !childPayloads.isEmpty {
+                let shown = childPayloads.filter({ $0.value }).count
+                ghostDetailParts.append("\(GGStrings.GhostMode.Menu.group) \(GGStrings.GhostMode.Menu.activitiesShown(shown: String(shown), total: String(childPayloads.count)))")
+            } else {
+                ghostDetailParts.append(GGStrings.GhostMode.Toast.enabled)
+            }
+        } else {
+            ghostDetailParts.append(GGStrings.GhostMode.Toast.disabled)
+        }
+    }
+    ghostDetailParts.append(GGMenuMode.guestMode.value ? GGStrings.GhostMode.Menu.guest : GGStrings.GhostMode.Menu.full)
+    let ghostDetail = ghostDetailParts.joined(separator: " · ")
+
     // «Версия 13.0 (186)»: the build number follows the version, as on the About screen.
-    result.entries.append(GGMenuEntry(id: .header, key: GGMenuSortKey(section: 0, rank: 1, order: 0, tie: ""), section: 0, payload: .header(title: GGStrings.Menu.title, version: GGStrings.Menu.Root.version(version: ggAppVersionString())), menuContext: menuContext))
+    result.entries.append(GGMenuEntry(id: .header, key: GGMenuSortKey(section: 0, rank: 1, order: 0, tie: ""), section: 0, payload: .header(title: GGStrings.Menu.title, version: GGStrings.Menu.Root.version(version: ggAppVersionString()), detail: ghostDetail), menuContext: menuContext))
     result.entries.append(GGMenuEntry(id: .search, key: GGMenuSortKey(section: 1, rank: 1, order: 0, tie: ""), section: 1, payload: .search(text: state.query, placeholder: GGStrings.Menu.Root.searchPlaceholder), menuContext: menuContext))
 
     let query = state.query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -699,6 +716,9 @@ private func ggMenuRowPayload(row: GGMenuRow, menuContext: GGMenuContext, state:
 private func ggMenuGroupChildPayloads(_ children: [GGMenuRow], menuContext: GGMenuContext) -> [GGMenuGroupChildPayload] {
     var result: [GGMenuGroupChildPayload] = []
     for child in children {
+        if !ggMenuGuestAllowsRow(child) {
+            continue
+        }
         if let isVisible = child.isVisible, !isVisible(menuContext) {
             continue
         }

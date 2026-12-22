@@ -1890,6 +1890,7 @@ private final class CommunityViewScreenComponent: Component {
         /// has risen beside (the unfolded portrait screen's status island, the folded portrait screen's 84x170 status
         /// corner); 0 below it. `updateSheetNavigationBarFrame` follows the sheet as it moves.
         private var sheetNavigationCornerTrailingInset: CGFloat = 0.0
+        private var isSheetNavigationCornerUpdateScheduled = false
         private let sheetNavigationTopInset: CGFloat = 16.0
         private let sheetSearchOverlayTopOffset: CGFloat = 20.0
 
@@ -3016,7 +3017,16 @@ private final class CommunityViewScreenComponent: Component {
                 }
                 if cornerTrailingInset != self.sheetNavigationCornerTrailingInset {
                     self.sheetNavigationCornerTrailingInset = cornerTrailingInset
-                    self.state?.updated(transition: .easeInOut(duration: 0.2))
+                    if !self.isSheetNavigationCornerUpdateScheduled {
+                        self.isSheetNavigationCornerUpdateScheduled = true
+                        DispatchQueue.main.async { [weak self] in
+                            guard let self = self else {
+                                return
+                            }
+                            self.isSheetNavigationCornerUpdateScheduled = false
+                            self.state?.updated(transition: .easeInOut(duration: 0.2))
+                        }
+                    }
                 }
             }
 

@@ -1236,18 +1236,13 @@ public class Window1 {
                 }
                 ggWalk = view.superview
             }
-            var ggRouted = false
             for view in self.hostView.eventView.subviews.reversed() {
                 if view === ggBaseline || view.isHidden || view.alpha <= 0.01 {
                     continue
                 }
-                ggRouted = true
                 if let result = view.hitTest(point, with: event) {
                     return result
                 }
-            }
-            if ggRouted {
-                return nil
             }
             if let root = window.rootViewController {
                 var presented: UIViewController = root

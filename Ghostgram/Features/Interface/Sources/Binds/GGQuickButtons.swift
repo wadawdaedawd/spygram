@@ -54,6 +54,7 @@ private final class GGQuickButtonsOverlay: NSObject, GGChatOverlay {
     private var actionsById: [String: GGQuickAction] = [:]
     private var layoutKey: String?
     private var settingsDisposable: Disposable?
+    private var policyDisposable: Disposable?
     private var lastLayout: (CGRect, UIEdgeInsets)?
 
     init(screen: GGChatScreen) {
@@ -71,10 +72,18 @@ private final class GGQuickButtonsOverlay: NSObject, GGChatOverlay {
             }
             self.updateLayout(bounds: bounds, insets: insets, transition: .animated(duration: 0.2, curve: .easeInOut))
         })
+        // Ghost mode switched in the header or a menu: the quick button follows right away.
+        self.policyDisposable = (GGGhostPresence.shared.policySignal |> deliverOnMainQueue).startStrict(next: { [weak self] _ in
+            guard let self, let (bounds, insets) = self.lastLayout else {
+                return
+            }
+            self.updateLayout(bounds: bounds, insets: insets, transition: .immediate)
+        })
     }
 
     deinit {
         self.settingsDisposable?.dispose()
+        self.policyDisposable?.dispose()
     }
 
     func updateLayout(bounds: CGRect, insets: UIEdgeInsets, transition: ContainedViewLayoutTransition) {

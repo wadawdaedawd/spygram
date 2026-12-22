@@ -3,6 +3,8 @@ import UIKit
 import AsyncDisplayKit
 import SwiftSignalKit
 
+private var ggDisplayDiagLastHitTestTime: Double = 0
+
 private struct WindowReservedArea: Equatable {
     var safeInsets: UIEdgeInsets
     var reservedCorners: ContainerViewLayoutCorners
@@ -1218,47 +1220,120 @@ public class Window1 {
     }
     
     public func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        if self.isInteractionBlocked {
-            return nil
+        let ggDiagTime = CFAbsoluteTimeGetCurrent()
+        GGDisplayDiag.installProbeIfNeeded()
+        let ggDiagVerbose = ggDiagTime - ggDisplayDiagLastHitTestTime > 0.15 || GGDisplayDiag.probeActive
+        if ggDiagVerbose {
+            ggDisplayDiagLastHitTestTime = ggDiagTime
+            var parts: [String] = []
+            for view in self.hostView.eventView.subviews {
+                parts.append("\(NSStringFromClass(type(of: view)))(hidden:\(view.isHidden ? 1 : 0),alpha:\(Int(view.alpha * 100)),frame:\(Int(view.frame.origin.x)),\(Int(view.frame.origin.y)),\(Int(view.frame.width)),\(Int(view.frame.height)))")
+            }
+            GGDisplayDiag.log("HIT", "enter p=\(Int(point.x)),\(Int(point.y)) blocked:\(self.isInteractionBlocked ? 1 : 0) subviews=\(parts.joined(separator: " | "))")
         }
-                
-        if let result = self.topPresentationContext.hitTest(view: self.hostView.containerView, point: point, with: event) {
-            return result
-        }
+        let ggDiagResult: UIView? = {
+            if self.isInteractionBlocked {
+                return nil
+            }
+            // A controller presented through UIKit's own `present` (e.g. the system document picker,
+            // alerts, share sheets) lives above the Display hierarchy in a window-level transition view.
+            // Its touches must be routed to it first, otherwise Display's own presentation stack below
+            // (which is still laid out in containerView) steals every tap.
+            // The transition view that hosts Display's own root view. Any other visible window-level
+            // subview was added by a UIKit presentation (present(_:) — document picker, alert, share
+            // sheet) and sits above everything Display draws in containerView, so it is hit-tested first,
+            // the same way UIKit's UIWindow would order it. Previously those touches fell through to
+            // Display's presentation stack below (the picker's rows never received taps).
+            let ggEventWindow: UIWindow? = (self.hostView.eventView as? UIWindow) ?? self.hostView.eventView.window
+            if let window = ggEventWindow {
+                var ggBaseline: UIView?
+                var ggWalk: UIView? = self.hostView.containerView
+                while let view = ggWalk {
+                    if let superview = view.superview, superview === self.hostView.eventView {
+                        ggBaseline = view
+                        break
+                    }
+                    ggWalk = view.superview
+                }
+                var ggRouted = false
+                for view in self.hostView.eventView.subviews.reversed() {
+                    if view === ggBaseline || view.isHidden || view.alpha <= 0.01 {
+                        continue
+                    }
+                    let cls = NSStringFromClass(type(of: view))
+                    ggRouted = true
+                    let result = view.hitTest(point, with: event)
+                    if ggDiagVerbose {
+                        GGDisplayDiag.log("HIT", "uikit-window-subview \(cls) frame=\(Int(view.frame.origin.x)),\(Int(view.frame.origin.y)),\(Int(view.frame.width)),\(Int(view.frame.height)) -> \(result.map { NSStringFromClass(type(of: $0)) } ?? "nil")")
+                    }
+                    if result == nil, ggDiagVerbose {
+                        GGDisplayDiag.log("HIT", "tree " + GGDisplayDiag.viewTree(view, depth: 0, maxDepth: 4))
+                    }
+                    if let result = result {
+                        return result
+                    }
+                }
+                if ggRouted {
+                    return nil
+                }
+                if let root = window.rootViewController {
+                    var presented: UIViewController = root
+                    while let next = presented.presentedViewController, !next.isBeingDismissed {
+                        presented = next
+                    }
+                    if presented !== root, let presentedView = presented.viewIfLoaded, presentedView.window != nil {
+                        let result = presentedView.hitTest(presentedView.convert(point, from: window), with: event)
+                        if ggDiagVerbose {
+                            GGDisplayDiag.log("HIT", "uikit-presented \(NSStringFromClass(type(of: presented))) -> \(result.map { NSStringFromClass(type(of: $0)) } ?? "nil")")
+                        }
+                        return result
+                    }
+                }
+            }
+            if let result = self.topPresentationContext.hitTest(view: self.hostView.containerView, point: point, with: event) {
+                return result
+            }
         
-        if let coveringView = self.coveringView, !coveringView.isHidden, coveringView.superview != nil, coveringView.frame.contains(point) {
-            return coveringView.hitTest(point, with: event)
-        }
+            if let coveringView = self.coveringView, !coveringView.isHidden, coveringView.superview != nil, coveringView.frame.contains(point) {
+                return coveringView.hitTest(point, with: event)
+            }
         
-        for view in self.hostView.eventView.subviews.reversed() {
-            let classString = NSStringFromClass(type(of: view))
+            for view in self.hostView.eventView.subviews.reversed() {
+                let classString = NSStringFromClass(type(of: view))
             
-            // The system edit menu is inserted as a top-level subview of the window (== eventView) and must
-            // be hit-tested here, otherwise its touches fall through to the content below. Pre-iOS-16 this is
-            // a `UICalloutBar`/`...ContextMenuContainerView`; on iOS 16+ `UIEditMenuInteraction` hosts it in a
-            // `_UIEditMenuContainerView` (matched via "EditMenu"). Without the iOS-16 case, tapping any item
-            // in a UIEditMenuInteraction menu does nothing and the tap passes through to the content.
-            if classString == "UITransitionView" || classString.contains("ContextMenuContainerView") || classString.contains("EditMenu") {
-                if let result = view.hitTest(point, with: event) {
+                // The system edit menu is inserted as a top-level subview of the window (== eventView) and must
+                // be hit-tested here, otherwise its touches fall through to the content below. Pre-iOS-16 this is
+                // a `UICalloutBar`/`...ContextMenuContainerView`; on iOS 16+ `UIEditMenuInteraction` hosts it in a
+                // `_UIEditMenuContainerView` (matched via "EditMenu"). Without the iOS-16 case, tapping any item
+                // in a UIEditMenuInteraction menu does nothing and the tap passes through to the content.
+                if classString == "UITransitionView" || classString.contains("ContextMenuContainerView") || classString.contains("EditMenu") {
+                    if let result = view.hitTest(point, with: event) {
+                        return result
+                    }
+                } else if !view.isHidden && view.alpha > 0.01 && view.frame.contains(point) {
+                    GGDisplayDiag.log("HIT", "skip-visible-subview \(classString) frame=\(Int(view.frame.origin.x)),\(Int(view.frame.origin.y)),\(Int(view.frame.width)),\(Int(view.frame.height))")
+                }
+            }
+        
+            if let result = self.overlayPresentationContext.hitTest(point, with: event) {
+                return result
+            }
+        
+            for controller in self._topLevelOverlayControllers.reversed() {
+                if let result = controller.view.hitTest(point, with: event) {
                     return result
                 }
             }
-        }
         
-        if let result = self.overlayPresentationContext.hitTest(point, with: event) {
-            return result
-        }
-        
-        for controller in self._topLevelOverlayControllers.reversed() {
-            if let result = controller.view.hitTest(point, with: event) {
+            if let result = self.presentationContext.hitTest(view: self.hostView.containerView, point: point, with: event) {
                 return result
             }
+            return self.viewController?.view.hitTest(point, with: event)
+        }()
+        if ggDiagVerbose {
+            GGDisplayDiag.log("HIT", "result=\(ggDiagResult.map { NSStringFromClass(type(of: $0)) } ?? "nil")")
         }
-        
-        if let result = self.presentationContext.hitTest(view: self.hostView.containerView, point: point, with: event) {
-            return result
-        }
-        return self.viewController?.view.hitTest(point, with: event)
+        return ggDiagResult
     }
     
     func updateSize(_ value: CGSize, duration: Double, orientation: UIInterfaceOrientation) {

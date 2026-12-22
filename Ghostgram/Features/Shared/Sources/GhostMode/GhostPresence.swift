@@ -29,6 +29,10 @@ public final class GGGhostPresence {
     private let state = Atomic<[GGAccountID: AccountState]>(value: [:])
     private let revision = ValuePromise<Int>(0, ignoreRepeated: false)
     private let revisionCounter = Atomic<Int>(value: 0)
+    /// Ghost mode switched on or off (header toggle, quick button, menu). Separate from `revision`
+    /// so the presence pipeline is not rebuilt for a change only the chat chrome cares about.
+    private let policyRevision = ValuePromise<Int>(0, ignoreRepeated: false)
+    private let policyRevisionCounter = Atomic<Int>(value: 0)
     /// «Войти с призраком» was tapped and ghost mode is not on yet: no account goes online meanwhile
     /// (a cold launch starts the presence before the quick action reaches an account).
     private let launchShortcutHold = Atomic<Bool>(value: false)
@@ -85,6 +89,17 @@ public final class GGGhostPresence {
     /// to the exceptions shows the account online without leaving and re-entering it).
     public func exceptionsDidChange() {
         self.bump()
+    }
+
+    /// Ghost mode itself was switched on or off: chats and their buttons follow.
+    public func policyDidChange() {
+        let value = self.policyRevisionCounter.modify { $0 &+ 1 }
+        self.policyRevision.set(value)
+    }
+
+    /// One value per ghost mode switch (never repeated): the chat header and quick buttons subscribe.
+    public var policySignal: Signal<Int, NoError> {
+        return self.policyRevision.get()
     }
 
     // MARK: Activity window

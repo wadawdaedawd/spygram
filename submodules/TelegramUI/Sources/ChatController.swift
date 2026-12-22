@@ -456,6 +456,8 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
         
     let typingActivityPromise = Promise<Bool>(false)
     var companionEventsDisposable: Disposable?
+    /// GHOST: ghost mode switched anywhere (header, quick buttons, menu) retints the header toggle.
+    var ghostPolicyDisposable: Disposable?
     var inputActivityDisposable: Disposable?
     var recordingActivityValue: ChatRecordingActivity = .none
     let recordingActivityPromise = ValuePromise<ChatRecordingActivity>(.none, ignoreRepeated: true)
@@ -7020,6 +7022,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
         self.context.account.viewTracker.endMessageCounterContext(context: self.messageCounterContext)
         self.peerInputActivitiesDisposable?.dispose()
         self.companionEventsDisposable?.dispose()
+        self.ghostPolicyDisposable?.dispose()
         self.interactiveEmojiSyncDisposable.dispose()
         self.recentlyUsedInlineBotsDisposable?.dispose()
         self.unpinMessageDisposable?.dispose()
@@ -7782,6 +7785,15 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
         
         if self.companionEventsDisposable == nil {
             self.startCompanionEvents()
+        }
+        if self.ghostPolicyDisposable == nil {
+            self.ghostPolicyDisposable = (GGGhostPresence.shared.policySignal |> deliverOnMainQueue).startStrict(next: { [weak self] _ in
+                guard let self else {
+                    return
+                }
+                self.ghostNavigationButton = nil
+                self.updateChatPresentationInterfaceState(transition: .immediate, interactive: false, { $0 })
+            })
         }
         
         self.chatDisplayNode.historyNode.experimentalSnapScrollToItem = false

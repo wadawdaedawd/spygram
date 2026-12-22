@@ -101,9 +101,6 @@ func leftNavigationButtonForChatInterfaceState(context: AccountContext, _ presen
 // text color (the white ghost of the reference screen) while it is on. Callers invalidate
 // `currentButton` after toggling so the tint is rebuilt.
 func ggGhostModeNavigationButton(presentationInterfaceState: ChatPresentationInterfaceState, isEnabled: Bool, currentButton: ChatNavigationButton?, target: Any?, selector: Selector?) -> ChatNavigationButton {
-    if let currentButton, currentButton.action == .toggleGhostMode {
-        return currentButton
-    }
     let navigationBar = presentationInterfaceState.theme.rootController.navigationBar
     let color = isEnabled ? navigationBar.primaryTextColor : navigationBar.primaryTextColor.withAlphaComponent(0.35)
     let imageName = isEnabled ? "GGSettingsUI/GhostFilled" : "GGSettingsUI/Ghost"

@@ -133,6 +133,7 @@ public enum GGGhostPolicy {
         GGGhostSettings.isEnabled.set(enabled, for: account)
         GGGhostSettings.exceptions.set([:], for: account)
         GGGhostPresence.shared.exceptionsDidChange()
+        GGGhostPresence.shared.policyDidChange()
     }
 
     /// Switches ghost mode in one chat. Enabling it while the master switch or a type/folder
@@ -177,6 +178,7 @@ public enum GGGhostPolicy {
         }
         GGGhostSettings.exceptions.set(exceptions, for: account)
         GGGhostPresence.shared.exceptionsDidChange()
+        GGGhostPresence.shared.policyDidChange()
     }
 
     /// The exception that applies to the chat, nil when ghost mode applies in full.

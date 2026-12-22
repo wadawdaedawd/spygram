@@ -55,20 +55,9 @@ func ggRegisterBuiltInRows() {
         })
     ))
     GGMenuRegistry.register(GGMenuRow(
-        id: "menu.exportKeychain",
-        section: .ghostgramSettingsData,
-        order: 150,
-        title: { GGStrings.Menu.Settings.keychainExportSettings },
-        subtitle: { GGStrings.Menu.Settings.keychainExportInfo },
-        icon: .bundle("Chat/Context Menu/Lock"),
-        kind: .action({ menuContext in
-            ggExportSettingsToKeychain(menuContext: menuContext)
-        })
-    ))
-    GGMenuRegistry.register(GGMenuRow(
         id: "menu.import",
         section: .ghostgramSettingsData,
-        order: 200,
+        order: 150,
         title: { GGStrings.Menu.Settings.importSettings },
         subtitle: { GGStrings.Menu.Settings.importInfo },
         icon: .bundle("Chat/Context Menu/Download"),
@@ -77,15 +66,47 @@ func ggRegisterBuiltInRows() {
         })
     ))
     GGMenuRegistry.register(GGMenuRow(
+        id: "menu.exportKeychain",
+        section: .ghostgramSettingsData,
+        order: 200,
+        title: { GGStrings.Menu.Settings.keychainExportSettings },
+        subtitle: { GGStrings.Menu.Settings.keychainExportInfo },
+        icon: .bundle("Chat/Context Menu/Lock"),
+        kind: .action({ menuContext in
+            ggExportSettingsToKeychain(menuContext: menuContext)
+        }),
+        label: { _ in
+            return ggKeychainSavedLabel()
+        }
+    ))
+    GGMenuRegistry.register(GGMenuRow(
         id: "menu.importKeychain",
         section: .ghostgramSettingsData,
         order: 250,
         title: { GGStrings.Menu.Settings.keychainImportSettings },
         subtitle: { GGStrings.Menu.Settings.keychainImportInfo },
-        icon: .bundle("Chat/Context Menu/Download"),
+        icon: .bundle("Chat/Context Menu/Lock"),
         kind: .action({ menuContext in
             ggImportSettingsFromKeychain(menuContext: menuContext)
-        })
+        }),
+        label: { _ in
+            return ggKeychainSavedLabel()
+        }
+    ))
+    GGMenuRegistry.register(GGMenuRow(
+        id: "menu.diag",
+        section: .ghostgramSettingsData,
+        order: 260,
+        title: { GGStrings.Menu.Settings.diag },
+        subtitle: { GGStrings.Menu.Settings.diagInfo },
+        icon: .bundle("Chat/Context Menu/Info"),
+        kind: .action({ menuContext in
+            ggShowDiagMenu(menuContext: menuContext)
+        }),
+        label: { _ in
+            let size = GGDiag.byteCount()
+            return size > 0 ? "\(size) \(GGStrings.Menu.Settings.diagBytes)" : nil
+        }
     ))
     GGMenuRegistry.register(GGMenuRow(
         id: "menu.reset",
@@ -177,7 +198,7 @@ private func ggExportSettings(menuContext: GGMenuContext) {
     let data = store.exportData(accounts: store.registeredAccounts)
     let formatter = DateFormatter()
     formatter.locale = Locale(identifier: "en_US_POSIX")
-    formatter.dateFormat = "yyyy-MM-dd"
+    formatter.dateFormat = "yyyy-MM-dd-HHmm"
     let fileName = "spygram-settings-\(formatter.string(from: Date())).json"
 
     Queue.concurrentDefaultQueue().async {
@@ -250,6 +271,22 @@ func ggKeychainDateText(_ date: Date) -> String {
     formatter.dateStyle = .medium
     formatter.timeStyle = .short
     return formatter.string(from: date)
+}
+
+/// The trailing label of the Keychain rows: the date of the last backup, so the pair reads
+/// as a single state instead of two actions.
+private func ggKeychainSavedLabel() -> String? {
+    guard let savedAt = GGSettingsKeychain.savedAt() else {
+        return nil
+    }
+    return ggKeychainDateText(savedAt)
+}
+
+func ggKeychainSizeText(_ count: Int) -> String {
+    let formatter = ByteCountFormatter()
+    formatter.allowedUnits = [.useKB, .useMB]
+    formatter.countStyle = .file
+    return formatter.string(fromByteCount: Int64(count))
 }
 
 // MARK: - Import
@@ -345,30 +382,22 @@ private func ggImportValueText(_ json: String) -> String {
 }
 
 private enum GGImportDiffEntry: ItemListNodeEntry {
-    case changesHeader(String)
-    case change(index: Int, title: String, detail: String, scope: String?)
-    case notes(String)
-    case apply(String)
+    case header(text: String, section: ItemListSectionId, order: Int)
+    case change(title: String, detail: String, section: ItemListSectionId, order: Int)
+    case notes(text: String, section: ItemListSectionId, order: Int)
+    case apply(title: String, section: ItemListSectionId, order: Int)
 
     var section: ItemListSectionId {
         switch self {
-        case .changesHeader, .change, .notes:
-            return 0
-        case .apply:
-            return 1
+        case let .header(_, section, _), let .change(_, _, section, _), let .notes(_, section, _), let .apply(_, section, _):
+            return section
         }
     }
 
     var stableId: Int {
         switch self {
-        case .changesHeader:
-            return 0
-        case let .change(index, _, _, _):
-            return 1 + index
-        case .notes:
-            return Int.max - 1
-        case .apply:
-            return Int.max
+        case let .header(_, _, order), let .change(_, _, _, order), let .notes(_, _, order), let .apply(_, _, order):
+            return order
         }
     }
 
@@ -379,13 +408,13 @@ private enum GGImportDiffEntry: ItemListNodeEntry {
     func item(presentationData: ItemListPresentationData, arguments: Any) -> ListViewItem {
         let apply = arguments as! () -> Void
         switch self {
-        case let .changesHeader(text):
+        case let .header(text, _, _):
             return ItemListSectionHeaderItem(presentationData: presentationData, text: text.uppercased(), sectionId: self.section)
-        case let .change(_, title, detail, scope):
-            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: title, label: scope ?? "", labelStyle: .text, additionalDetailLabel: detail, sectionId: self.section, style: .blocks, disclosureStyle: .none, action: nil)
-        case let .notes(text):
+        case let .change(title, detail, _, _):
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: title, label: "", labelStyle: .text, additionalDetailLabel: detail, sectionId: self.section, style: .blocks, disclosureStyle: .none, action: nil)
+        case let .notes(text, _, _):
             return ItemListTextItem(presentationData: presentationData, text: .plain(text), sectionId: self.section)
-        case let .apply(title):
+        case let .apply(title, _, _):
             return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: title, kind: .generic, alignment: .center, sectionId: self.section, style: .blocks, action: {
                 apply()
             })
@@ -405,24 +434,39 @@ private func ggMakeImportDiffController(diff: GGSettingsImportDiff, menuContext:
     let signal = combineLatest(queue: .mainQueue(), context.sharedContext.presentationData, GGLocalization.shared.languageCodeSignal)
     |> map { presentationData, _ -> (ItemListControllerState, (ItemListNodeState, () -> Void)) in
         let storage = GGMenuStorage.shared
-        var entries: [GGImportDiffEntry] = [.changesHeader(GGStrings.Menu.Settings.importChanges(count: diff.changes.count))]
-        for (index, change) in diff.changes.enumerated() {
-            var title = change.key
-            if let row = storage.row(forSettingKey: change.key) {
+        let changeTitle: (String) -> String = { key in
+            var title = key
+            if let row = storage.row(forSettingKey: key) {
                 title = row.title()
                 // A child of «Скрыть в сообщениях» is «Время» on its own: name its group too.
                 if let groupId = storage.groupByChildId[row.id], let group = storage.rowsById[groupId] {
                     title = group.title() + " › " + title
                 }
             }
-            let scope: String?
-            switch change.scope {
-            case .account:
-                scope = GGStrings.Menu.Settings.scopeAccount
-            case .global, .appGroup:
-                scope = nil
+            return title
+        }
+        let accountChanges = diff.changes.filter { $0.scope == .account }
+        let generalChanges = diff.changes.filter { $0.scope != .account }
+        var entries: [GGImportDiffEntry] = []
+        var order = 0
+        var section: ItemListSectionId = 0
+        if !accountChanges.isEmpty {
+            entries.append(.header(text: "\(GGStrings.Menu.Settings.scopeAccount) · \(accountChanges.count)", section: section, order: order))
+            order += 1
+            for change in accountChanges {
+                entries.append(.change(title: changeTitle(change.key), detail: "\(ggImportValueText(change.oldValue)) → \(ggImportValueText(change.newValue))", section: section, order: order))
+                order += 1
             }
-            entries.append(.change(index: index, title: title, detail: "\(ggImportValueText(change.oldValue)) → \(ggImportValueText(change.newValue))", scope: scope))
+            section += 1
+        }
+        if !generalChanges.isEmpty {
+            entries.append(.header(text: "\(GGStrings.Menu.Settings.importGeneral) · \(generalChanges.count)", section: section, order: order))
+            order += 1
+            for change in generalChanges {
+                entries.append(.change(title: changeTitle(change.key), detail: "\(ggImportValueText(change.oldValue)) → \(ggImportValueText(change.newValue))", section: section, order: order))
+                order += 1
+            }
+            section += 1
         }
         var notes: [String] = []
         if !diff.skippedKeys.isEmpty {
@@ -435,9 +479,11 @@ private func ggMakeImportDiffController(diff: GGSettingsImportDiff, menuContext:
             notes.append(GGStrings.Menu.Settings.importUnmatchedAccounts(count: diff.unmatchedAccounts.count))
         }
         if !notes.isEmpty {
-            entries.append(.notes(notes.joined(separator: "\n")))
+            entries.append(.notes(text: notes.joined(separator: "\n"), section: section, order: order))
+            order += 1
+            section += 1
         }
-        entries.append(.apply(GGStrings.Menu.Settings.importApply))
+        entries.append(.apply(title: GGStrings.Menu.Settings.importApply, section: section, order: order))
 
         let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text(GGStrings.Menu.Settings.importTitle), leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back), animateChanges: false)
         let listState = ItemListNodeState(presentationData: ItemListPresentationData(presentationData), entries: entries, style: .blocks, animateChanges: false)
@@ -451,6 +497,90 @@ private func ggMakeImportDiffController(diff: GGSettingsImportDiff, menuContext:
         }
     }
     return controller
+}
+
+// MARK: - Diagnostics
+
+/// Diagnostic log (GGDiag): copy it to the clipboard, read it on screen or clear it.
+private func ggShowDiagMenu(menuContext: GGMenuContext) {
+    GGDiag.log("PICK", "menu.diag tapped")
+    let size = GGDiag.byteCount()
+    let alert = UIAlertController(
+        title: GGStrings.Menu.Settings.diagShowTitle,
+        message: size > 0 ? "\(size) \(GGStrings.Menu.Settings.diagBytes)" : GGStrings.Menu.Settings.diagEmpty,
+        preferredStyle: .actionSheet
+    )
+    if size > 0 {
+        alert.addAction(UIAlertAction(title: GGStrings.Menu.Settings.diagCopy, style: .default, handler: { _ in
+            let text = GGDiag.readTail(maxBytes: 400_000)
+            UIPasteboard.general.string = text
+            GGDiag.log("PICK", "diag copied \(text.utf8.count) bytes")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: {
+                menuContext.presentToast(GGStrings.Menu.Settings.diagCopied)
+            })
+        }))
+        alert.addAction(UIAlertAction(title: GGStrings.Menu.Settings.diagShow, style: .default, handler: { _ in
+            let text = GGDiag.readTail(maxBytes: 400_000)
+            let controller = GGDiagLogViewController(text: text, closeTitle: menuContext.presentationData.strings.Common_Done)
+            menuContext.presentNative(UINavigationController(rootViewController: controller))
+        }))
+        alert.addAction(UIAlertAction(title: GGStrings.Menu.Settings.diagClear, style: .destructive, handler: { _ in
+            GGDiag.clear()
+            GGDiag.log("PICK", "diag cleared")
+            menuContext.refresh()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: {
+                menuContext.presentToast(GGStrings.Menu.Settings.diagCleared)
+            })
+        }))
+    }
+    alert.addAction(UIAlertAction(title: menuContext.presentationData.strings.Common_Cancel, style: .cancel, handler: nil))
+    menuContext.presentNative(alert)
+}
+
+private final class GGDiagLogViewController: UIViewController {
+    private let text: String
+    private let closeTitle: String
+
+    init(text: String, closeTitle: String) {
+        self.text = text
+        self.closeTitle = closeTitle
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder aDecoder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        self.title = GGStrings.Menu.Settings.diagShowTitle
+        self.navigationItem.rightBarButtonItem = UIBarButtonItem(title: self.closeTitle, style: .done, target: self, action: #selector(self.ggClose))
+        self.view.backgroundColor = UIColor { traits in
+            return traits.userInterfaceStyle == .dark ? UIColor(white: 0.08, alpha: 1.0) : UIColor(white: 0.97, alpha: 1.0)
+        }
+        let textView = UITextView()
+        textView.isEditable = false
+        textView.isSelectable = true
+        textView.alwaysBounceVertical = true
+        textView.font = UIFont.monospacedSystemFont(ofSize: 11.0, weight: .regular)
+        textView.textColor = UIColor { traits in
+            return traits.userInterfaceStyle == .dark ? UIColor(white: 0.9, alpha: 1.0) : UIColor(white: 0.1, alpha: 1.0)
+        }
+        textView.backgroundColor = .clear
+        textView.text = self.text
+        textView.translatesAutoresizingMaskIntoConstraints = false
+        self.view.addSubview(textView)
+        NSLayoutConstraint.activate([
+            textView.leadingAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.leadingAnchor, constant: 12.0),
+            textView.trailingAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.trailingAnchor, constant: -12.0),
+            textView.topAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.topAnchor, constant: 8.0),
+            textView.bottomAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.bottomAnchor)
+        ])
+    }
+
+    @objc private func ggClose() {
+        self.dismiss(animated: true, completion: nil)
+    }
 }
 
 // MARK: - Reset

@@ -187,6 +187,11 @@ private func ggMakeGeneratedMenuScreen(context: AccountContext, screen: GGMenuSc
         case let .row(id) where id == "root.ghostConfigure":
             handle.controller?.view.endEditing(true)
             handle.open(screen: .category(.privacy), focusRowId: "ghostMode.group")
+        case let .row(id) where id == "root.ghostScope":
+            GGMenuMode.guestMode.set(!GGMenuMode.guestMode.value)
+            GGGhostFeedback.haptic()
+            let isGuest = GGMenuMode.guestMode.value
+            GGGhostFeedback.toast(text: isGuest ? GGStrings.GhostMode.Toast.guestMode : GGStrings.GhostMode.Toast.fullMode, context: context)
         case let .row(id) where id == "root.ghostMode":
             guard let menuContext = currentContext(), let ghostRow = GGMenuStorage.shared.rowsById["ghostMode.group"], case let .expandableGroup(master, _) = ghostRow.kind else {
                 return
@@ -445,15 +450,29 @@ func ggMenuScreenHasContent(_ screen: GGMenuScreenID, menuContext: GGMenuContext
     if depth > 8 {
         return false
     }
+    let guest = ggMenuGuestModeEnabled()
+    var isTabScreen = false
+    if case let .tab(tabId) = screen {
+        isTabScreen = true
+        if guest && !ggMenuGuestAllowsTab(tabId) {
+            return false
+        }
+    }
     if case let .tab(tabId) = screen, let tab = storage.tabs[tabId], tab.makeScreen != nil {
         return true
     }
     for section in storage.sections(for: screen) {
+        if guest && isTabScreen && !ggMenuGuestAllowsSection(section.id) {
+            continue
+        }
         if let isVisible = section.isVisible, !isVisible(menuContext) {
             continue
         }
         // Runtime rows are not known here: such a section always counts as content.
         if storage.hasDynamicRows(in: section.id) {
+            if guest && !ggMenuGuestAllowsSection(section.id) {
+                continue
+            }
             return true
         }
         for row in storage.rows(in: section.id) {
@@ -466,6 +485,9 @@ func ggMenuScreenHasContent(_ screen: GGMenuScreenID, menuContext: GGMenuContext
 }
 
 func ggMenuRowIsVisible(_ row: GGMenuRow, menuContext: GGMenuContext, depth: Int = 0) -> Bool {
+    if !ggMenuGuestAllowsRow(row) {
+        return false
+    }
     if let isVisible = row.isVisible, !isVisible(menuContext) {
         return false
     }
@@ -505,13 +527,17 @@ private func ggBuildRootEntries(menuContext: GGMenuContext, state: GGMenuScreenS
         return
     }
 
-    if let exportRow = GGMenuStorage.shared.rowsById["menu.exportKeychain"], let importRow = GGMenuStorage.shared.rowsById["menu.importKeychain"] {
+    if !ggMenuGuestModeEnabled(), let exportRow = GGMenuStorage.shared.rowsById["menu.exportKeychain"], let importRow = GGMenuStorage.shared.rowsById["menu.importKeychain"] {
         result.entries.append(GGMenuEntry(id: .sectionHeader("root.backup"), key: GGMenuSortKey(section: 2, rank: 0, order: 0, tie: ""), section: 2, payload: .sectionHeader(GGStrings.Menu.Settings.dataHeader), menuContext: menuContext))
         result.entries.append(GGMenuEntry(id: .row("menu.exportKeychain"), key: GGMenuSortKey(section: 2, rank: 1, order: 0, tie: ""), section: 2, payload: .navigation(title: exportRow.title(), subtitle: exportRow.subtitle?(), label: exportRow.label?(menuContext), icon: exportRow.icon, enabled: true, destructive: false), menuContext: menuContext))
         result.entries.append(GGMenuEntry(id: .row("menu.importKeychain"), key: GGMenuSortKey(section: 2, rank: 1, order: 1, tie: ""), section: 2, payload: .navigation(title: importRow.title(), subtitle: importRow.subtitle?(), label: importRow.label?(menuContext), icon: importRow.icon, enabled: true, destructive: false), menuContext: menuContext))
         let keychainFooter: String
         if let savedAt = GGSettingsKeychain.savedAt() {
-            keychainFooter = GGStrings.Menu.Settings.keychainFooterSaved(date: ggKeychainDateText(savedAt))
+            if let size = GGSettingsKeychain.byteCount() {
+                keychainFooter = GGStrings.Menu.Settings.keychainFooterSavedSize(date: ggKeychainDateText(savedAt), size: ggKeychainSizeText(size))
+            } else {
+                keychainFooter = GGStrings.Menu.Settings.keychainFooterSaved(date: ggKeychainDateText(savedAt))
+            }
         } else {
             keychainFooter = GGStrings.Menu.Settings.keychainFooterEmpty
         }
@@ -522,6 +548,7 @@ private func ggBuildRootEntries(menuContext: GGMenuContext, state: GGMenuScreenS
         result.entries.append(GGMenuEntry(id: .sectionHeader("root.ghost"), key: GGMenuSortKey(section: 2, rank: 3, order: 0, tie: ""), section: 2, payload: .sectionHeader(ghostRow.title()), menuContext: menuContext))
         result.entries.append(GGMenuEntry(id: .row("root.ghostMode"), key: GGMenuSortKey(section: 2, rank: 4, order: 0, tie: ""), section: 2, payload: .navigation(title: ghostRow.title(), subtitle: ghostRow.subtitle?(), label: master.value(in: menuContext) ? GGStrings.GhostMode.Menu.disable : GGStrings.GhostMode.Menu.enable, icon: ghostRow.icon, enabled: true, destructive: false), menuContext: menuContext))
         result.entries.append(GGMenuEntry(id: .row("root.ghostConfigure"), key: GGMenuSortKey(section: 2, rank: 4, order: 1, tie: ""), section: 2, payload: .navigation(title: GGStrings.GhostMode.Menu.configure, subtitle: nil, label: nil, icon: .system("slider.horizontal.3"), enabled: true, destructive: false), menuContext: menuContext))
+        result.entries.append(GGMenuEntry(id: .row("root.ghostScope"), key: GGMenuSortKey(section: 2, rank: 4, order: 2, tie: ""), section: 2, payload: .navigation(title: GGStrings.GhostMode.Menu.mode, subtitle: nil, label: GGMenuMode.guestMode.value ? GGStrings.GhostMode.Menu.guest : GGStrings.GhostMode.Menu.full, icon: .system("person.2"), enabled: true, destructive: false), menuContext: menuContext))
     }
 
     var categoryEntries: [GGMenuEntry] = []
@@ -536,11 +563,13 @@ private func ggBuildRootEntries(menuContext: GGMenuContext, state: GGMenuScreenS
         result.entries.append(contentsOf: categoryEntries)
     }
 
-    result.entries.append(GGMenuEntry(id: .sectionHeader("root.links"), key: GGMenuSortKey(section: 4, rank: 0, order: 0, tie: ""), section: 4, payload: .sectionHeader(GGStrings.Menu.Root.links), menuContext: menuContext))
-    for (index, link) in ggMenuLinks.enumerated() {
-        result.entries.append(GGMenuEntry(id: .link(link.id), key: GGMenuSortKey(section: 4, rank: 1, order: index, tie: ""), section: 4, payload: .navigation(title: ggMenuLinkTitle(link.id), subtitle: nil, label: link.username, icon: link.icon, enabled: true, destructive: false), menuContext: menuContext))
+    if !ggMenuGuestModeEnabled() {
+        result.entries.append(GGMenuEntry(id: .sectionHeader("root.links"), key: GGMenuSortKey(section: 4, rank: 0, order: 0, tie: ""), section: 4, payload: .sectionHeader(GGStrings.Menu.Root.links), menuContext: menuContext))
+        for (index, link) in ggMenuLinks.enumerated() {
+            result.entries.append(GGMenuEntry(id: .link(link.id), key: GGMenuSortKey(section: 4, rank: 1, order: index, tie: ""), section: 4, payload: .navigation(title: ggMenuLinkTitle(link.id), subtitle: nil, label: link.username, icon: link.icon, enabled: true, destructive: false), menuContext: menuContext))
+        }
+        result.entries.append(GGMenuEntry(id: .sectionFooter("root.links"), key: GGMenuSortKey(section: 4, rank: 2, order: 0, tie: ""), section: 4, payload: .footer(GGStrings.Menu.Root.footer(version: ggAppVersionString())), menuContext: menuContext))
     }
-    result.entries.append(GGMenuEntry(id: .sectionFooter("root.links"), key: GGMenuSortKey(section: 4, rank: 2, order: 0, tie: ""), section: 4, payload: .footer(GGStrings.Menu.Root.footer(version: ggAppVersionString())), menuContext: menuContext))
 }
 
 private func ggBuildSectionEntries(screen: GGMenuScreenID, tab: GGMenuTabDescriptor?, menuContext: GGMenuContext, state: GGMenuScreenState, dynamicRows: [GGMenuSectionID: [GGMenuRow]], token: Int, result: inout GGMenuBuildResult) {

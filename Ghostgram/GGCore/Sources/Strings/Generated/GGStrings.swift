@@ -7081,6 +7081,11 @@ public enum GGStrings {
                 return GGLocalization.shared.string("ghostMode.menu.enable")
             }
 
+            /// Full functionality
+            public static var full: Swift.String {
+                return GGLocalization.shared.string("ghostMode.menu.full")
+            }
+
             /// Ghost Mode
             public static var group: Swift.String {
                 return GGLocalization.shared.string("ghostMode.menu.group")
@@ -7089,6 +7094,11 @@ public enum GGStrings {
             /// Hides what gives your presence away
             public static var groupInfo: Swift.String {
                 return GGLocalization.shared.string("ghostMode.menu.groupInfo")
+            }
+
+            /// Guest
+            public static var guest: Swift.String {
+                return GGLocalization.shared.string("ghostMode.menu.guest")
             }
 
             /// Don't Send "Online"
@@ -7154,6 +7164,11 @@ public enum GGStrings {
             /// typing status activity
             public static var keywordTyping: Swift.String {
                 return GGLocalization.shared.string("ghostMode.menu.keywordTyping")
+            }
+
+            /// Menu Mode
+            public static var mode: Swift.String {
+                return GGLocalization.shared.string("ghostMode.menu.mode")
             }
 
             /// Read Locally
@@ -7361,6 +7376,16 @@ public enum GGStrings {
             /// Ghost mode on
             public static var enabled: Swift.String {
                 return GGLocalization.shared.string("ghostMode.toast.enabled")
+            }
+
+            /// Full functionality shown
+            public static var fullMode: Swift.String {
+                return GGLocalization.shared.string("ghostMode.toast.fullMode")
+            }
+
+            /// Guest mode on
+            public static var guestMode: Swift.String {
+                return GGLocalization.shared.string("ghostMode.toast.guestMode")
             }
         }
 
@@ -9542,6 +9567,56 @@ public enum GGStrings {
                 return GGLocalization.shared.string("menu.settings.dataHeader")
             }
 
+            /// Diagnostic Logs
+            public static var diag: Swift.String {
+                return GGLocalization.shared.string("menu.settings.diag")
+            }
+
+            /// B
+            public static var diagBytes: Swift.String {
+                return GGLocalization.shared.string("menu.settings.diagBytes")
+            }
+
+            /// Clear Logs
+            public static var diagClear: Swift.String {
+                return GGLocalization.shared.string("menu.settings.diagClear")
+            }
+
+            /// Logs cleared
+            public static var diagCleared: Swift.String {
+                return GGLocalization.shared.string("menu.settings.diagCleared")
+            }
+
+            /// Logs copied
+            public static var diagCopied: Swift.String {
+                return GGLocalization.shared.string("menu.settings.diagCopied")
+            }
+
+            /// Copy Logs
+            public static var diagCopy: Swift.String {
+                return GGLocalization.shared.string("menu.settings.diagCopy")
+            }
+
+            /// No logs yet
+            public static var diagEmpty: Swift.String {
+                return GGLocalization.shared.string("menu.settings.diagEmpty")
+            }
+
+            /// App log for troubleshooting
+            public static var diagInfo: Swift.String {
+                return GGLocalization.shared.string("menu.settings.diagInfo")
+            }
+
+            /// Show Logs
+            public static var diagShow: Swift.String {
+                return GGLocalization.shared.string("menu.settings.diagShow")
+            }
+
+            /// Diagnostic Logs
+            public static var diagShowTitle: Swift.String {
+                return GGLocalization.shared.string("menu.settings.diagShowTitle")
+            }
+
             /// Could not save the settings file.
             public static var exportFailed: Swift.String {
                 return GGLocalization.shared.string("menu.settings.exportFailed")
@@ -9570,6 +9645,11 @@ public enum GGStrings {
             /// Settings imported
             public static var importDone: Swift.String {
                 return GGLocalization.shared.string("menu.settings.importDone")
+            }
+
+            /// General settings
+            public static var importGeneral: Swift.String {
+                return GGLocalization.shared.string("menu.settings.importGeneral")
             }
 
             /// Review the changes and apply them
@@ -9645,6 +9725,11 @@ public enum GGStrings {
             /// Keychain backup: {date}
             public static func keychainFooterSaved(date: Swift.String) -> Swift.String {
                 return GGLocalization.shared.format("menu.settings.keychainFooterSaved", [("date", date)])
+            }
+
+            /// Keychain backup: {date} · {size}
+            public static func keychainFooterSavedSize(date: Swift.String, size: Swift.String) -> Swift.String {
+                return GGLocalization.shared.format("menu.settings.keychainFooterSavedSize", [("date", date), ("size", size)])
             }
 
             /// Load the settings copy from the Keychain? You will see the changes before applying them.

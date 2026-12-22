@@ -1,6 +1,7 @@
 import Foundation
 import UIKit
 import Display
+import GGCore
 import SwiftSignalKit
 import TelegramCore
 import TelegramPresentationData
@@ -1450,6 +1451,7 @@ extension ChatControllerImpl {
     }
 
     func presentICloudFileGallery(editingMessage: Bool = false, documentTypes: [String] = ["public.item"]) {
+        GGDiag.log("PICK", "presentICloudFileGallery editing=\(editingMessage) types=\(documentTypes)")
         let _ = (self.context.engine.data.get(
             TelegramEngine.EngineData.Item.Peer.Peer(id: self.context.account.peerId),
             TelegramEngine.EngineData.Item.Configuration.UserLimits(isPremium: false),
@@ -1457,12 +1459,15 @@ extension ChatControllerImpl {
         )
         |> deliverOnMainQueue).startStandalone(next: { [weak self] result in
             guard let strongSelf = self else {
+                GGDiag.log("PICK", "presentICloudFileGallery self gone before limits")
                 return
             }
             let (accountPeer, limits, premiumLimits) = result
             let isPremium = accountPeer?.isPremium ?? false
+            GGDiag.log("PICK", "limits ok premium=\(isPremium) maxParts=\(limits.maxUploadFileParts) premiumParts=\(premiumLimits.maxUploadFileParts)")
 
             strongSelf.present(legacyICloudFilePicker(theme: strongSelf.presentationData.theme, hasMultiselection: !editingMessage, documentTypes: documentTypes, completion: { [weak self] urls in
+                GGDiag.log("PICK", "picker completion urls=\(urls.count) selfAlive=\(self != nil) \(urls.map { $0.lastPathComponent }))")
                 if let strongSelf = self, !urls.isEmpty {
                     var signals: [Signal<ICloudFileDescription?, NoError>] = []
                     for url in urls {
@@ -1472,6 +1477,7 @@ extension ChatControllerImpl {
                     |> deliverOnMainQueue).startStrict(next: { results in
                         if let strongSelf = self {
                             let replyMessageSubject = strongSelf.presentationInterfaceState.interfaceState.replyMessageSubject
+                            GGDiag.log("PICK", "descriptions=\(results.count) nonNil=\(results.filter { $0 != nil }.count) sizes=\(results.map { $0.map { $0.fileSize } ?? -1 })")
 
                             for item in results {
                                 if let item = item {
@@ -1539,6 +1545,7 @@ extension ChatControllerImpl {
                                 }
                             }
 
+                            GGDiag.log("PICK", "enqueue messages=\(messages.count) editing=\(editingMessage)")
                             if !messages.isEmpty {
                                 if editingMessage {
                                     strongSelf.editMessageMediaWithMessages(messages)
@@ -1556,10 +1563,13 @@ extension ChatControllerImpl {
                                         guard let strongSelf = self else {
                                             return
                                         }
+                                        GGDiag.log("PICK", "sendMessages count=\(messages.count)")
                                         strongSelf.sendMessages(messages, postpone: postpone)
                                     })
                                 }
                             }
+                        } else {
+                            GGDiag.log("PICK", "self gone in descriptions callback")
                         }
                     }))
                 }
